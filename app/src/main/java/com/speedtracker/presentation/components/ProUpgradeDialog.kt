@@ -1,5 +1,8 @@
 package com.speedtracker.presentation.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -11,14 +14,24 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.speedtracker.data.PlayBillingManager
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 @Composable
 fun ProUpgradeDialog(
@@ -27,6 +40,10 @@ fun ProUpgradeDialog(
     onActivateProDemo: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    val formattedPrice by PlayBillingManager.formattedPrice.collectAsState()
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -141,7 +158,7 @@ fun ProUpgradeDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Pago Único de Lanzamiento: USD 9.99",
+                            text = "Pago Único de Lanzamiento: $formattedPrice",
                             color = Color(0xFF00FFCC),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
@@ -152,6 +169,22 @@ fun ProUpgradeDialog(
                             fontSize = 10.8.sp
                         )
                     }
+                }
+
+                Button(
+                    onClick = {
+                        if (activity != null) {
+                            PlayBillingManager.launchPurchaseFlow(activity)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF00FFCC),
+                        contentColor = Color.Black
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Desbloquear VBTLab Pro • $formattedPrice", fontWeight = FontWeight.Bold)
                 }
 
                 if (onActivateProDemo != null) {
@@ -175,6 +208,19 @@ fun ProUpgradeDialog(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("Seguir con Versión Gratis", color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                }
+
+                TextButton(
+                    onClick = {
+                        PlayBillingManager.queryExistingPurchases(context, notifyUserIfNone = true)
+                    },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text(
+                        "¿Ya compraste? Restaurar compra",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.5.sp
+                    )
                 }
             }
         }

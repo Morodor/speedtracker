@@ -11,8 +11,8 @@ android {
         applicationId = "com.speedtracker"
         minSdk = 24
         targetSdk = 34
-        versionCode = 71
-        versionName = "2.2.12"
+        versionCode = 72
+        versionName = "2.2.13"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -109,6 +109,9 @@ dependencies {
     implementation("androidx.media3:media3-transformer:${media3_version}")
     implementation("androidx.media3:media3-effect:${media3_version}")
     implementation("androidx.media3:media3-common:${media3_version}")
+
+    // Google Play Billing (Pago único In-App Purchase)
+    implementation("com.android.billingclient:billing-ktx:6.2.1")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")

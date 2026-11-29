@@ -38,6 +38,7 @@ import com.speedtracker.presentation.video.VideoAnalysisScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.speedtracker.data.PlayBillingManager.initialize(this)
         setContent {
             SpeedTrackerApp()
         }
