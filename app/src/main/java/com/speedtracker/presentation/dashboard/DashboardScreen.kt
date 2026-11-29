@@ -163,7 +163,7 @@ fun DashboardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("OlyVBTLab", fontWeight = FontWeight.Bold)
+                        Text("VBTLab", fontWeight = FontWeight.Bold)
                         Surface(
                             color = Color(0xFF00FFCC).copy(alpha = 0.14f),
                             shape = RoundedCornerShape(6.dp),
@@ -750,13 +750,13 @@ private fun ServiceInfoDialog(onDismiss: () -> Unit) {
                         }
                         Column {
                             Text(
-                                text = "Sobre OlyVBTLab",
+                                text = "Sobre VBTLab",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                             Text(
-                                text = "Biomecánica y Velocidad de Barra",
+                                text = "Velocidad de Barra • Biomecánica",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF00E5A3)
                             )
@@ -772,7 +772,7 @@ private fun ServiceInfoDialog(onDismiss: () -> Unit) {
                 }
 
                 Text(
-                    text = "OlyVBTLab transforma tu teléfono en un laboratorio de biomecánica y velocidad de barra (VBT) para halterofilia olímpica y fuerza.",
+                    text = "VBTLab transforma tu teléfono en un laboratorio de biomecánica y velocidad de barra para halterofilia olímpica y fuerza.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFD0D5DD),
                     lineHeight = 18.sp

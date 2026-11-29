@@ -1822,7 +1822,7 @@ fun CameraScreen(
                             )
 
                             val summary = buildString {
-                                append("⚡ OlyVBTLab - Informe de Video VBT\n")
+                                append("⚡ VBTLab - Informe de Video VBT\n")
                                 append("Atleta: $athleteName\n")
                                 append("Ejercicio: $exerciseName\n")
                                 append("Carga en Barra: ${loadKg.toInt()} kg\n")
@@ -1835,7 +1835,7 @@ fun CameraScreen(
                         } catch (e: Exception) {
                             e.printStackTrace()
                             android.widget.Toast.makeText(context, "Aviso exportación: ${e.localizedMessage}", android.widget.Toast.LENGTH_LONG).show()
-                            shareRecordedVideo(context, lastRecordedVideoUri!!, "OlyVBTLab VBT")
+                            shareRecordedVideo(context, lastRecordedVideoUri!!, "VBTLab")
                         } finally {
                             isExportingVideo = false
                         }
