@@ -660,6 +660,8 @@ fun VideoAnalysisScreen(
     var isGeneratingPdf by remember { mutableStateOf(false) }
     var generatedPdfPath by remember { mutableStateOf<String?>(null) }
     var showPdfPreviewDialog by remember { mutableStateOf(false) }
+    var videoReportIsDarkTheme by remember { mutableStateOf(true) }
+    var regeneratePdfWithTheme by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     var generatedVideoPath by remember { mutableStateOf<String?>(null) }
     var isSavingToProfile by remember { mutableStateOf(false) }
     var selectedMetricInfo by remember { mutableStateOf<MetricInfo?>(null) }
@@ -4003,7 +4005,8 @@ fun VideoAnalysisScreen(
                                                             trimEndMs = trimEndMs,
                                                             repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
                                                             exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList(),
-                                                            exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null
+                                                            exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null,
+                                                            isDarkTheme = videoReportIsDarkTheme
                                                         )
                                                         generatedPdfPath = repFile.absolutePath
                                                         repFile.absolutePath
@@ -4134,8 +4137,46 @@ fun VideoAnalysisScreen(
                                                     trimEndMs = trimEndMs,
                                                     repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
                                                     exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList(),
-                                                    exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null
+                                                    exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null,
+                                                    isDarkTheme = videoReportIsDarkTheme
                                                 )
+                                                regeneratePdfWithTheme = { newDark ->
+                                                    videoReportIsDarkTheme = newDark
+                                                    coroutineScope.launch {
+                                                        try {
+                                                            val updated = BiomechanicalPdfReportGenerator.generateReport(
+                                                                context = context,
+                                                                videoUri = Uri.parse(videoUriString),
+                                                                athleteName = activeUser?.name ?: "Atleta Invitado",
+                                                                athleteWeightKg = activeUser?.bodyWeightKg ?: 75.0,
+                                                                exerciseName = if (currentMode == "VBT") combinedExerciseDisplayName else "Salto Vertical (${selectedJumpType.name})",
+                                                                exerciseFamily = if (currentMode == "VBT") selectedExerciseModel.family.label else "Salto",
+                                                                loadKg = currentLoadKg,
+                                                                peakVelocity = peakVelocity,
+                                                                meanVelocity = meanVelocity,
+                                                                vmpVelocity = vmpVelocity,
+                                                                concentricDurationMs = concentricDurationMs,
+                                                                timeToPeakMs = timeToPeakMs,
+                                                                rfdNPerSec = rfdNPerSec,
+                                                                peakPowerWatts = peakPowerWatts,
+                                                                relativeWattsPerKg = relativeWattsPerKg,
+                                                                peakForceN = peakForceN,
+                                                                workJoules = workJoules,
+                                                                estimatedOneRM = estimatedOneRM,
+                                                                pctOneRM = pctOneRM,
+                                                                horizontalDeviationCm = vbtDeviationResultCm,
+                                                                trackingPoints = trackingPointsResult,
+                                                                trimStartMs = trimStartMs,
+                                                                trimEndMs = trimEndMs,
+                                                                repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
+                                                                exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList(),
+                                                                exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null,
+                                                                isDarkTheme = newDark
+                                                            )
+                                                            generatedPdfPath = updated.absolutePath
+                                                        } catch (_: Exception) {}
+                                                    }
+                                                }
                                                 generatedPdfPath = reportFile.absolutePath
                                                 showPdfPreviewDialog = true
                                                 Toast.makeText(context, "Informe PDF generado con éxito", Toast.LENGTH_SHORT).show()
@@ -4285,7 +4326,8 @@ fun VideoAnalysisScreen(
                                                         trimEndMs = trimEndMs,
                                                         repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
                                                         exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList(),
-                                                        exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null
+                                                        exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null,
+                                                        isDarkTheme = videoReportIsDarkTheme
                                                     )
                                                     generatedPdfPath = repFile.absolutePath
                                                     repFile.absolutePath
@@ -4523,6 +4565,8 @@ fun VideoAnalysisScreen(
         SavedPdfReportDialog(
             pdfFile = File(generatedPdfPath!!),
             title = "Informe Biomecánico • ${if (currentMode == "VBT") selectedVBTExercise.displayName else "Salto Vertical"}",
+            isDarkTheme = videoReportIsDarkTheme,
+            onToggleTheme = regeneratePdfWithTheme,
             onDismiss = { showPdfPreviewDialog = false }
         )
     }

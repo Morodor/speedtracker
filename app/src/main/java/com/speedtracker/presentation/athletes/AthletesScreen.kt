@@ -517,16 +517,21 @@ fun AthletesScreen(
         }
 
         // Modal de Evolución Histórica e Informe de un Mismo Atleta
+        var athleteReportIsDarkTheme by remember { mutableStateOf(true) }
+        var athleteReportTarget by remember { mutableStateOf<Pair<User, List<Session>>?>(null) }
+
         athleteForProgression?.let { initialAthlete ->
             SingleAthleteProgressionDialog(
                 users = users,
                 initialUser = initialAthlete,
                 allSessions = allSessions,
                 onGeneratePdfReport = { targetUser, filteredSessions ->
+                    athleteReportTarget = targetUser to filteredSessions
                     val pdfFile = generateAthleteSummaryPdfReport(
                         context = context,
                         user = targetUser,
-                        userSessions = filteredSessions
+                        userSessions = filteredSessions,
+                        isDarkTheme = athleteReportIsDarkTheme
                     )
                     if (pdfFile != null) {
                         generatedAthleteReportFile = pdfFile to "Informe de Evolución • ${targetUser.name}"
@@ -543,6 +548,21 @@ fun AthletesScreen(
                 SavedPdfReportDialog(
                     pdfFile = file,
                     title = title,
+                    isDarkTheme = athleteReportIsDarkTheme,
+                    onToggleTheme = { newDark ->
+                        athleteReportIsDarkTheme = newDark
+                        athleteReportTarget?.let { (u, sess) ->
+                            val updatedPdf = generateAthleteSummaryPdfReport(
+                                context = context,
+                                user = u,
+                                userSessions = sess,
+                                isDarkTheme = newDark
+                            )
+                            if (updatedPdf != null) {
+                                generatedAthleteReportFile = updatedPdf to "Informe de Evolución • ${u.name}"
+                            }
+                        }
+                    },
                     onDismiss = { generatedAthleteReportFile = null }
                 )
             } else {
@@ -812,69 +832,174 @@ fun SingleAthleteProgressionDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // ── 1. SELECTOR DE UN SOLO ATLETA ──
-                    if (users.size > 1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                "Atleta Evaluado:",
-                                color = Color.LightGray,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                    // ── 1. SELECTOR DE ATLETA (SOLO NOMBRE SELECCIONADO + POP-UP PARA CAMBIAR) ──
+                    var showAthletePickerDialog by remember { mutableStateOf(false) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Atleta Evaluado:",
+                            color = Color.LightGray,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            onClick = { if (users.size > 1) showAthletePickerDialog = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF1B222C),
+                            border = BorderStroke(1.2.dp, Color(0xFF00FFCC)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                        ) {
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                users.forEach { user ->
-                                    val isSel = user.id == selectedUser.id
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
                                     Surface(
-                                        onClick = {
-                                            selectedUser = user
-                                            selectedExerciseFilter = "ALL"
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.20f) else Color(0xFF1B222C),
-                                        border = BorderStroke(
-                                            if (isSel) 1.6.dp else 1.dp,
-                                            if (isSel) Color(0xFF00FFCC) else Color(0xFF2C394A)
-                                        )
+                                        color = Color(0xFF00FFCC),
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(24.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Surface(
-                                                color = if (isSel) Color(0xFF00FFCC) else Color.Gray,
-                                                shape = CircleShape,
-                                                modifier = Modifier.size(22.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Text(
-                                                        user.name.take(1).uppercase(),
-                                                        color = Color.Black,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                }
-                                            }
+                                        Box(contentAlignment = Alignment.Center) {
                                             Text(
-                                                user.name,
-                                                color = if (isSel) Color.White else Color.LightGray,
-                                                fontSize = 12.5.sp,
-                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                                selectedUser.name.take(1).uppercase(),
+                                                color = Color.Black,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold
                                             )
                                         }
                                     }
+                                    Text(
+                                        text = "${selectedUser.name} (${selectedUser.bodyWeightKg.toInt()} kg)",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                                if (users.size > 1) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = "Cambiar atleta",
+                                        tint = Color(0xFF00FFCC)
+                                    )
                                 }
                             }
                         }
                     }
 
-                    // ── 2. FILTRO POR EJERCICIO DEL ATLETA ──
+                    if (showAthletePickerDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showAthletePickerDialog = false },
+                            containerColor = Color(0xFF12161D),
+                            titleContentColor = Color.White,
+                            textContentColor = Color.White,
+                            title = {
+                                Text(
+                                    "Seleccionar Atleta",
+                                    color = Color(0xFF00FFCC),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            },
+                            text = {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 320.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    users.forEach { user ->
+                                        val isSel = user.id == selectedUser.id
+                                        Surface(
+                                            onClick = {
+                                                selectedUser = user
+                                                selectedExerciseFilter = "ALL"
+                                                showAthletePickerDialog = false
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.16f) else Color(0xFF1B222C),
+                                            border = BorderStroke(1.dp, if (isSel) Color(0xFF00FFCC) else Color(0xFF2C394A)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Surface(
+                                                        color = if (isSel) Color(0xFF00FFCC) else Color.Gray,
+                                                        shape = CircleShape,
+                                                        modifier = Modifier.size(24.dp)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Text(
+                                                                user.name.take(1).uppercase(),
+                                                                color = Color.Black,
+                                                                fontSize = 11.sp,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                        }
+                                                    }
+                                                    Column {
+                                                        Text(
+                                                            user.name,
+                                                            color = if (isSel) Color(0xFF00FFCC) else Color.White,
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 13.sp
+                                                        )
+                                                        Text(
+                                                            "${user.bodyWeightKg.toInt()} kg",
+                                                            color = Color(0xFF94A3B8),
+                                                            fontSize = 11.sp
+                                                        )
+                                                    }
+                                                }
+                                                if (isSel) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF00FFCC),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { showAthletePickerDialog = false }) {
+                                    Text("Cerrar", color = Color(0xFF00FFCC))
+                                }
+                            }
+                        )
+                    }
+
+                    // ── 2. FILTRO POR EJERCICIO DEL ATLETA (POP-UP CON EJERCICIOS REGISTRADOS) ──
                     if (availableExercises.isNotEmpty()) {
+                        var showExercisePickerDialog by remember { mutableStateOf(false) }
+                        val selectedExerciseText = if (selectedExerciseFilter == "ALL") {
+                            "Todos (${userSessionsDesc.size})"
+                        } else {
+                            val count = userSessionsDesc.count { it.activityType == selectedExerciseFilter }
+                            "$selectedExerciseFilter ($count)"
+                        }
+
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 "Filtrar Mediciones por Ejercicio:",
@@ -882,51 +1007,146 @@ fun SingleAthleteProgressionDialog(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Row(
+                            Surface(
+                                onClick = { showExercisePickerDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF1B222C),
+                                border = BorderStroke(1.2.dp, Color(0xFF00E5FF)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .height(42.dp)
                             ) {
-                                val allSelected = selectedExerciseFilter == "ALL"
-                                Surface(
-                                    onClick = { selectedExerciseFilter = "ALL" },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (allSelected) Color(0xFF00E5FF).copy(alpha = 0.20f) else Color(0xFF1B222C),
-                                    border = BorderStroke(1.dp, if (allSelected) Color(0xFF00E5FF) else Color(0xFF2C394A))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        "Todos (${userSessionsDesc.size})",
-                                        color = if (allSelected) Color(0xFF00E5FF) else Color.LightGray,
-                                        fontSize = 11.5.sp,
+                                        text = selectedExerciseText,
+                                        color = Color(0xFF00E5FF),
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        maxLines = 1,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                }
-
-                                availableExercises.forEach { exName ->
-                                    val isSel = selectedExerciseFilter == exName
-                                    val count = userSessionsDesc.count { it.activityType == exName }
-                                    Surface(
-                                        onClick = { selectedExerciseFilter = exName },
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = if (isSel) Color(0xFF00E5FF).copy(alpha = 0.20f) else Color(0xFF1B222C),
-                                        border = BorderStroke(1.dp, if (isSel) Color(0xFF00E5FF) else Color(0xFF2C394A))
-                                    ) {
-                                        Text(
-                                            "$exName ($count)",
-                                            color = if (isSel) Color(0xFF00E5FF) else Color.LightGray,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = "Elegir ejercicio",
+                                        tint = Color(0xFF00E5FF)
+                                    )
                                 }
                             }
                         }
+
+                        if (showExercisePickerDialog) {
+                            AlertDialog(
+                                onDismissRequest = { showExercisePickerDialog = false },
+                                containerColor = Color(0xFF12161D),
+                                titleContentColor = Color.White,
+                                textContentColor = Color.White,
+                                title = {
+                                    Text(
+                                        "Ejercicios Registrados",
+                                        color = Color(0xFF00E5FF),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    )
+                                },
+                                text = {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 320.dp)
+                                            .verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        val allSel = selectedExerciseFilter == "ALL"
+                                        Surface(
+                                            onClick = {
+                                                selectedExerciseFilter = "ALL"
+                                                showExercisePickerDialog = false
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (allSel) Color(0xFF00E5FF).copy(alpha = 0.16f) else Color(0xFF1B222C),
+                                            border = BorderStroke(1.dp, if (allSel) Color(0xFF00E5FF) else Color(0xFF2C394A)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    "Todos (${userSessionsDesc.size})",
+                                                    color = if (allSel) Color(0xFF00E5FF) else Color.White,
+                                                    fontWeight = if (allSel) FontWeight.Bold else FontWeight.Medium,
+                                                    fontSize = 13.sp
+                                                )
+                                                if (allSel) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF00E5FF),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        availableExercises.forEach { exName ->
+                                            val isSel = selectedExerciseFilter == exName
+                                            val count = userSessionsDesc.count { it.activityType == exName }
+                                            Surface(
+                                                onClick = {
+                                                    selectedExerciseFilter = exName
+                                                    showExercisePickerDialog = false
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (isSel) Color(0xFF00E5FF).copy(alpha = 0.16f) else Color(0xFF1B222C),
+                                                border = BorderStroke(1.dp, if (isSel) Color(0xFF00E5FF) else Color(0xFF2C394A)),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        "$exName ($count)",
+                                                        color = if (isSel) Color(0xFF00E5FF) else Color.White,
+                                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                        fontSize = 12.5.sp,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    if (isSel) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Check,
+                                                            contentDescription = null,
+                                                            tint = Color(0xFF00E5FF),
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { showExercisePickerDialog = false }) {
+                                        Text("Cerrar", color = Color(0xFF00E5FF))
+                                    }
+                                }
+                            )
+                        }
                     }
 
-                    // ── 3. SELECTOR DESPLEGABLE DE MÉTRICA DE PROGRESO (MUESTRA TODAS LAS OPCIONES) ──
+                    // ── 3. SELECTOR DE MÉTRICA DE PROGRESO (POP-UP CENTRADO) ──
                     val metricOptions = listOf(
                         "VBT" to "⚡ Velocidad Pico (m/s)",
                         "VMP" to "🎯 Vel. Propulsiva (m/s)",
@@ -944,73 +1164,100 @@ fun SingleAthleteProgressionDialog(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Surface(
-                                onClick = { metricMenuExpanded = true },
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF1B222C),
-                                border = BorderStroke(1.2.dp, Color(0xFF00FFCC)),
+                        Surface(
+                            onClick = { metricMenuExpanded = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF1B222C),
+                            border = BorderStroke(1.2.dp, Color(0xFF00FFCC)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                        ) {
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(42.dp)
+                                    .fillMaxSize()
+                                    .padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = selectedMetricLabel,
-                                        color = Color(0xFF00FFCC),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDropDown,
-                                        contentDescription = "Elegir métrica",
-                                        tint = Color(0xFF00FFCC)
-                                    )
-                                }
-                            }
-
-                            DropdownMenu(
-                                expanded = metricMenuExpanded,
-                                onDismissRequest = { metricMenuExpanded = false },
-                                modifier = Modifier
-                                    .background(Color(0xFF1B222C))
-                                    .widthIn(min = 260.dp)
-                            ) {
-                                metricOptions.forEach { (key, label) ->
-                                    val isSel = selectedMetricType == key
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = label,
-                                                color = if (isSel) Color(0xFF00FFCC) else Color.White,
-                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                                fontSize = 13.sp
-                                            )
-                                        },
-                                        trailingIcon = if (isSel) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFF00FFCC),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                        } else null,
-                                        onClick = {
-                                            selectedMetricType = key
-                                            metricMenuExpanded = false
-                                        }
-                                    )
-                                }
+                                Text(
+                                    text = selectedMetricLabel,
+                                    color = Color(0xFF00FFCC),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDropDown,
+                                    contentDescription = "Elegir métrica",
+                                    tint = Color(0xFF00FFCC)
+                                )
                             }
                         }
+                    }
+
+                    if (metricMenuExpanded) {
+                        AlertDialog(
+                            onDismissRequest = { metricMenuExpanded = false },
+                            containerColor = Color(0xFF12161D),
+                            titleContentColor = Color.White,
+                            textContentColor = Color.White,
+                            title = {
+                                Text(
+                                    "Métrica de Progreso",
+                                    color = Color(0xFF00FFCC),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            },
+                            text = {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    metricOptions.forEach { (key, label) ->
+                                        val isSel = selectedMetricType == key
+                                        Surface(
+                                            onClick = {
+                                                selectedMetricType = key
+                                                metricMenuExpanded = false
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.16f) else Color(0xFF1B222C),
+                                            border = BorderStroke(1.dp, if (isSel) Color(0xFF00FFCC) else Color(0xFF2C394A)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    color = if (isSel) Color(0xFF00FFCC) else Color.White,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                    fontSize = 13.sp
+                                                )
+                                                if (isSel) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF00FFCC),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { metricMenuExpanded = false }) {
+                                    Text("Cerrar", color = Color(0xFF00FFCC))
+                                }
+                            }
+                        )
                     }
 
                     // ── 4. GRÁFICO DE EVOLUCIÓN HISTÓRICA DEL MISMO ATLETA (ÚLTIMAS 10 MEDICIONES) ──
@@ -1321,7 +1568,8 @@ fun SingleAthleteProgressionDialog(
 fun generateAthleteSummaryPdfReport(
     context: Context,
     user: User,
-    userSessions: List<Session>
+    userSessions: List<Session>,
+    isDarkTheme: Boolean = true
 ): File? {
     return try {
         val pdfDocument = PdfDocument()
@@ -1331,58 +1579,74 @@ fun generateAthleteSummaryPdfReport(
         val page = pdfDocument.startPage(pageInfo)
         val canvas = page.canvas
 
-        val bgPaint = Paint().apply { color = android.graphics.Color.parseColor("#0B0F17") }
+        val bgColor = if (isDarkTheme) "#0B0F17" else "#F8FAFC"
+        val cardColor = if (isDarkTheme) "#151C28" else "#FFFFFF"
+        val borderAccentColor = if (isDarkTheme) "#00FFCC" else "#0F766E"
+        val borderSubtleColor = if (isDarkTheme) "#263346" else "#CBD5E1"
+        val titleColor = if (isDarkTheme) "#00FFCC" else "#0F766E"
+        val primaryTextColor = if (isDarkTheme) "#FFFFFF" else "#0F172A"
+        val secondaryTextColor = if (isDarkTheme) "#94A3B8" else "#475569"
+        val rowTextColor = if (isDarkTheme) "#E2E8F0" else "#1E293B"
+        val barPrimaryColor = if (isDarkTheme) "#00E5FF" else "#0284C7"
+        val barLastColor = if (isDarkTheme) "#00FFCC" else "#0F766E"
+
+        val bgPaint = Paint().apply { color = android.graphics.Color.parseColor(bgColor) }
         canvas.drawRect(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat(), bgPaint)
 
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#151C28")
+            color = android.graphics.Color.parseColor(cardColor)
             style = Paint.Style.FILL
         }
         val borderCyanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#00FFCC")
+            color = android.graphics.Color.parseColor(borderAccentColor)
             style = Paint.Style.STROKE
             strokeWidth = 1.4f
         }
         val borderSubtlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#263346")
+            color = android.graphics.Color.parseColor(borderSubtleColor)
             style = Paint.Style.STROKE
             strokeWidth = 1f
         }
 
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#00FFCC")
-            textSize = 18f
+            color = android.graphics.Color.parseColor(titleColor)
+            textSize = 14.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val whiteBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = 13f
+            color = android.graphics.Color.parseColor(primaryTextColor)
+            textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val grayTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#94A3B8")
-            textSize = 10.5f
+            color = android.graphics.Color.parseColor(secondaryTextColor)
+            textSize = 10f
         }
         val cyanValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#00FFCC")
-            textSize = 16f
+            color = android.graphics.Color.parseColor(titleColor)
+            textSize = 15.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
-        // 1. Encabezado del Informe del Atleta
+        // 1. Encabezado del Informe del Atleta (ajustado dentro de los márgenes)
         val headerRect = RectF(28f, 24f, pageWidth - 28f, 96f)
         canvas.drawRoundRect(headerRect, 12f, 12f, cardPaint)
         canvas.drawRoundRect(headerRect, 12f, 12f, borderCyanPaint)
 
-        canvas.drawText("SPEED TRACKER VBT • INFORME DE EVOLUCIÓN DEL ATLETA", 44f, 48f, titlePaint)
+        val maxHeaderTextWidth = (pageWidth - 28f) - 44f - 16f
+        val headerTitle = "SPEED TRACKER VBT • INFORME DE EVOLUCIÓN DEL ATLETA"
+        while (titlePaint.textSize > 10f && titlePaint.measureText(headerTitle) > maxHeaderTextWidth) {
+            titlePaint.textSize -= 0.5f
+        }
+        canvas.drawText(headerTitle, 44f, 46f, titlePaint)
+
         val nowStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
-        canvas.drawText(
-            "Deportista: ${user.name}   |   Peso Corporal: ${String.format(Locale.US, "%.1f", user.bodyWeightKg)} kg   |   Total Mediciones: ${userSessions.size}",
-            44f,
-            68f,
-            whiteBoldPaint
-        )
-        canvas.drawText("Fecha de emisión del informe: $nowStr", 44f, 84f, grayTextPaint)
+        val athleteSummaryLine = "Deportista: ${user.name}   |   Peso Corporal: ${String.format(Locale.US, "%.1f", user.bodyWeightKg)} kg   |   Mediciones: ${userSessions.size}"
+        while (whiteBoldPaint.textSize > 9.5f && whiteBoldPaint.measureText(athleteSummaryLine) > maxHeaderTextWidth) {
+            whiteBoldPaint.textSize -= 0.5f
+        }
+        canvas.drawText(athleteSummaryLine, 44f, 66f, whiteBoldPaint)
+        canvas.drawText("Fecha de emisión del informe: $nowStr", 44f, 83f, grayTextPaint)
 
         // 2. Mejores Marcas Personales (PB)
         val sortedDesc = userSessions.sortedByDescending { it.timestamp }
@@ -1434,15 +1698,15 @@ fun generateAthleteSummaryPdfReport(
             val dfShort = SimpleDateFormat("dd/MM", Locale.getDefault())
 
             val barFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.parseColor("#00E5FF")
+                color = android.graphics.Color.parseColor(barPrimaryColor)
                 style = Paint.Style.FILL
             }
             val barLastPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.parseColor("#00FFCC")
+                color = android.graphics.Color.parseColor(barLastColor)
                 style = Paint.Style.FILL
             }
             val centerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.WHITE
+                color = android.graphics.Color.parseColor(primaryTextColor)
                 textSize = 8.5f
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -1464,9 +1728,9 @@ fun generateAthleteSummaryPdfReport(
                 )
                 canvas.drawText(String.format(Locale.US, "%.2f", s.result), cx, topY - 5f, centerTextPaint)
                 canvas.drawText(dfShort.format(Date(s.timestamp)), cx, cBase + 14f, centerTextPaint.apply {
-                    color = android.graphics.Color.parseColor("#94A3B8")
+                    color = android.graphics.Color.parseColor(secondaryTextColor)
                 })
-                centerTextPaint.color = android.graphics.Color.WHITE
+                centerTextPaint.color = android.graphics.Color.parseColor(primaryTextColor)
             }
         }
 
@@ -1486,7 +1750,7 @@ fun generateAthleteSummaryPdfReport(
 
         val headerRowY = 432f
         val tableHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#00FFCC")
+            color = android.graphics.Color.parseColor(titleColor)
             textSize = 9.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -1500,11 +1764,11 @@ fun generateAthleteSummaryPdfReport(
         canvas.drawLine(40f, headerRowY + 6f, pageWidth - 40f, headerRowY + 6f, borderSubtlePaint)
 
         val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#E2E8F0")
+            color = android.graphics.Color.parseColor(rowTextColor)
             textSize = 9.2f
         }
         val rowCyanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#00FFCC")
+            color = android.graphics.Color.parseColor(titleColor)
             textSize = 9.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }

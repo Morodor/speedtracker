@@ -613,6 +613,8 @@ fun openOrShareVideoFile(context: Context, videoFile: File) {
 fun SavedPdfReportDialog(
     pdfFile: File,
     title: String,
+    isDarkTheme: Boolean? = null,
+    onToggleTheme: ((Boolean) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -663,6 +665,44 @@ fun SavedPdfReportDialog(
                     }
                 }
 
+                if (isDarkTheme != null && onToggleTheme != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Tema del informe:",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(true to "🌙 Oscuro", false to "☀️ Claro").forEach { (darkOpt, label) ->
+                                val isSel = isDarkTheme == darkOpt
+                                Surface(
+                                    onClick = { if (!isSel) onToggleTheme(darkOpt) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.2f) else Color(0xFF1F2733),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSel) Color(0xFF00FFCC) else Color(0xFF334155)
+                                    )
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (isSel) Color(0xFF00FFCC) else Color(0xFFCBD5E1),
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Box(
@@ -670,7 +710,7 @@ fun SavedPdfReportDialog(
                         .fillMaxWidth()
                         .height(470.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFF8FAFC)),
+                        .background(if (isDarkTheme == false) Color(0xFFF8FAFC) else Color(0xFF0B0F17)),
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = renderedBitmap
