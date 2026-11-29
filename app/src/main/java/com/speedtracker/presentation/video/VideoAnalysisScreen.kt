@@ -497,6 +497,7 @@ fun BiomechanicalInterpretationCard(
     peakVelocity: Double,
     loadKg: Double,
     relativeWattsPerKg: Double,
+    complexAdvices: List<BiomechanicalPdfReportGenerator.ComplexMovementAdvice> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -598,6 +599,71 @@ fun BiomechanicalInterpretationCard(
                         color = Color(0xFF94A3B8),
                         fontSize = 11.sp
                     )
+                }
+            }
+
+            if (complexAdvices.size > 1) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    color = Color(0xFF141D26),
+                    shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "🧩 Sugerencias por Movimiento del Complex",
+                            color = Color(0xFF00FFCC),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                        complexAdvices.forEachIndexed { idx, item ->
+                            Surface(
+                                color = Color(0xFF1C2734),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${idx + 1}. ${item.movementName}",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = String.format(
+                                                Locale.US,
+                                                "VP %.2f • MV %.2f m/s",
+                                                item.peakVelocity,
+                                                item.meanVelocity
+                                            ),
+                                            color = Color(0xFF00FFCC),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.5.sp
+                                        )
+                                    }
+                                    Text(
+                                        text = item.recommendation,
+                                        color = Color(0xFFCBD5E1),
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -3947,11 +4013,20 @@ fun VideoAnalysisScreen(
                                         rfdNPerSec = rfdNPerSec,
                                         exerciseName = combinedExerciseDisplayName
                                     )
+                                    val complexAdvices = remember(trackingPointsResult, peakVelocity, selectedExerciseSequence) {
+                                        BiomechanicalPdfReportGenerator.buildComplexMovementAdvices(
+                                            trackingPoints = trackingPointsResult,
+                                            peakVelocity = peakVelocity,
+                                            repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
+                                            exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList()
+                                        )
+                                    }
                                     BiomechanicalInterpretationCard(
                                         evaluation = evaluation,
                                         peakVelocity = peakVelocity,
                                         loadKg = currentLoadKg,
-                                        relativeWattsPerKg = relativeWattsPerKg
+                                        relativeWattsPerKg = relativeWattsPerKg,
+                                        complexAdvices = complexAdvices
                                     )
                                 }
                             }

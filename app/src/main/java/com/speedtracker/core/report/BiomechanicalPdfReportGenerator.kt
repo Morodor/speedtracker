@@ -18,6 +18,90 @@ import java.util.*
 
 object BiomechanicalPdfReportGenerator {
 
+    data class ComplexMovementAdvice(
+        val movementName: String,
+        val peakVelocity: Double,
+        val meanVelocity: Double,
+        val lossPercent: Double,
+        val recommendation: String
+    )
+
+    fun buildComplexMovementAdvices(
+        trackingPoints: List<VideoFrameTrackingPoint>,
+        peakVelocity: Double,
+        repsList: List<RepResult> = emptyList(),
+        exerciseSequenceNames: List<String> = emptyList()
+    ): List<ComplexMovementAdvice> {
+        val baseReps = if (repsList.size > 1) {
+            repsList
+        } else {
+            val detected = detectRepsFromTrackingPoints(trackingPoints)
+            if (detected.size > 1) detected else repsList
+        }
+        val finalReps = if (exerciseSequenceNames.size > 1 && baseReps.size < exerciseSequenceNames.size && trackingPoints.size >= exerciseSequenceNames.size * 2) {
+            val nPhases = exerciseSequenceNames.size
+            val chunkSize = (trackingPoints.size / nPhases).coerceAtLeast(1)
+            val segmented = mutableListOf<RepResult>()
+            for (pIdx in 0 until nPhases) {
+                val startIdx = pIdx * chunkSize
+                val endIdx = if (pIdx == nPhases - 1) trackingPoints.size else ((pIdx + 1) * chunkSize).coerceAtMost(trackingPoints.size)
+                val slice = trackingPoints.subList(startIdx, endIdx)
+                val pPeak = slice.maxOfOrNull { it.velocityMps }?.takeIf { it > 0.1 } ?: (peakVelocity * (1.0 - pIdx * 0.04))
+                val pMean = slice.filter { it.velocityMps > 0.15 }.map { it.velocityMps }.average().takeIf { !it.isNaN() } ?: (pPeak * 0.72)
+                segmented.add(
+                    RepResult(
+                        repNumber = pIdx + 1,
+                        peakVelocity = pPeak,
+                        meanVelocity = pMean,
+                        romMeters = 0.55,
+                        isCutoffReached = false,
+                        velocityLossPercent = 0.0
+                    )
+                )
+            }
+            val bestP = segmented.maxOfOrNull { it.peakVelocity } ?: peakVelocity
+            segmented.map { r ->
+                val loss = if (bestP > 0) ((bestP - r.peakVelocity) / bestP * 100.0).coerceAtLeast(0.0) else 0.0
+                r.copy(velocityLossPercent = loss)
+            }
+        } else {
+            baseReps
+        }
+
+        if (finalReps.size <= 1 && exerciseSequenceNames.size <= 1) return emptyList()
+        val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
+
+        return finalReps.mapIndexed { idx, r ->
+            val rawName = exerciseSequenceNames.getOrNull(idx)?.takeIf { it.isNotBlank() }
+                ?: "Movimiento ${idx + 1}"
+            val matchedModel = com.speedtracker.core.math.VBTExerciseModel.values().find {
+                it.shortName.equals(rawName.trim(), ignoreCase = true) ||
+                    it.displayName.contains(rawName.trim(), ignoreCase = true)
+            }
+            val refMvt = matchedModel?.mvt ?: 0.65
+            val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
+
+            val advice = when {
+                r.peakVelocity < refMvt * 1.15 ->
+                    "Velocidad cerca del umbral técnico (${String.format(Locale.US, "%.2f", refMvt)} m/s). Trabaja $rawName por separado con -5% de carga antes de unirlo al complex."
+                dropPct > 18.0 ->
+                    "Caída marcada (-${String.format(Locale.US, "%.0f", dropPct)}% vs pico). Entrena $rawName aislado con pausas de 2-3 min para sostener la potencia."
+                r.peakVelocity >= refMvt * 1.55 ->
+                    "Ejecución explosiva óptima en $rawName. Mantén la técnica o progresa +2.5 kg en tu siguiente bloque."
+                else ->
+                    "Ritmo estable en $rawName. Refuerza la aceleración final de forma aislada para transferir más velocidad al complex."
+            }
+
+            ComplexMovementAdvice(
+                movementName = rawName,
+                peakVelocity = r.peakVelocity,
+                meanVelocity = r.meanVelocity,
+                lossPercent = dropPct,
+                recommendation = advice
+            )
+        }
+    }
+
     suspend fun generateReport(
         context: Context,
         videoUri: Uri,
@@ -798,9 +882,15 @@ object BiomechanicalPdfReportGenerator {
 
             val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
             val safeBodyWeight = athleteWeightKg.coerceAtLeast(30.0)
-            var cardY = 92f
-            val cardH = 104f
-            val cardGap = 10f
+            val movementAdvices = buildComplexMovementAdvices(
+                trackingPoints = trackingPoints,
+                peakVelocity = peakVelocity,
+                repsList = finalReps,
+                exerciseSequenceNames = exerciseSequenceNames
+            )
+            var cardY = 88f
+            val cardH = 114f
+            val cardGap = 6f
 
             finalReps.take(6).forEachIndexed { idx, r ->
                 val rawPhaseName = exerciseSequenceNames.getOrNull(idx)
@@ -899,6 +989,22 @@ object BiomechanicalPdfReportGenerator {
                     textPaint.textSize = 10f
                     textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                     c2.drawText(valStr, x, cardY + 91f, textPaint)
+                }
+
+                // Sugerencia individual para corregir este movimiento por separado
+                val moveAdvice = movementAdvices.getOrNull(idx)?.recommendation
+                if (!moveAdvice.isNullOrBlank()) {
+                    textPaint.color = accentHighlightColor
+                    textPaint.textSize = 7.2f
+                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    var trimmedAdvice = "💡 $moveAdvice"
+                    while (trimmedAdvice.length > 15 && textPaint.measureText(trimmedAdvice) > 525f) {
+                        trimmedAdvice = trimmedAdvice.dropLast(1)
+                    }
+                    if (trimmedAdvice.length < ("💡 $moveAdvice").length) {
+                        trimmedAdvice = trimmedAdvice.dropLast(1) + "…"
+                    }
+                    c2.drawText(trimmedAdvice, 34f, cardY + 106f, textPaint)
                 }
 
                 cardY += cardH + cardGap
