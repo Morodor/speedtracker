@@ -338,7 +338,13 @@ fun HistoryScreen(
                     }
                 }
             } else {
-                items(filteredSessions) { session ->
+                val isProHistory = com.speedtracker.data.AppSubscriptionManager.isPro(context)
+                val visibleSessions = if (isProHistory) {
+                    filteredSessions
+                } else {
+                    filteredSessions.take(com.speedtracker.data.AppSubscriptionManager.FREE_HISTORY_LIMIT)
+                }
+                items(visibleSessions) { session ->
                     val athlete = usersMap[session.userId]
                     val hasVideo = !session.videoExportPath.isNullOrEmpty() && File(session.videoExportPath).exists()
                     val hasPdf = !session.pdfReportPath.isNullOrEmpty() && File(session.pdfReportPath).exists()
@@ -513,7 +519,59 @@ fun HistoryScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(32.dp)) }
+            item {
+                val isProHistory = com.speedtracker.data.AppSubscriptionManager.isPro(context)
+                if (!isProHistory && filteredSessions.size > com.speedtracker.data.AppSubscriptionManager.FREE_HISTORY_LIMIT) {
+                    var showHistoryPro by remember { mutableStateOf(false) }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2430)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF9800).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Historial limitado a las últimas ${com.speedtracker.data.AppSubscriptionManager.FREE_HISTORY_LIMIT} sesiones (Versión Gratis)",
+                                color = Color(0xFFFFB74D),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp
+                            )
+                            Text(
+                                "Tienes ${filteredSessions.size} mediciones registradas. Desbloquea VBTLab Pro (pago único) para acceder a tu historial completo.",
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 11.5.sp
+                            )
+                            Button(
+                                onClick = { showHistoryPro = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFFF9800),
+                                    contentColor = Color.Black
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Desbloquear Historial Completo", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (showHistoryPro) {
+                        com.speedtracker.presentation.components.ProUpgradeDialog(
+                            reasonTitle = "Historial Completo (VBTLab Pro)",
+                            reasonSubtitle = "En la versión Gratis se muestran las últimas ${com.speedtracker.data.AppSubscriptionManager.FREE_HISTORY_LIMIT} sesiones. Con VBTLab Pro accedes a todo tu historial sin límite.",
+                            onActivateProDemo = if (com.speedtracker.BuildConfig.DEBUG) {
+                                {
+                                    com.speedtracker.data.AppSubscriptionManager.setPro(context, true)
+                                    showHistoryPro = false
+                                }
+                            } else null,
+                            onDismiss = { showHistoryPro = false }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(32.dp))
+            }
         }
     }
 

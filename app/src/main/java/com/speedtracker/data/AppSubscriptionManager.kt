@@ -14,6 +14,8 @@ object AppSubscriptionManager {
     private const val KEY_PDF_COUNT = "pdf_count_today"
 
     const val FREE_DAILY_PDF_LIMIT = 3
+    const val FREE_MAX_ATHLETES = 2
+    const val FREE_HISTORY_LIMIT = 5
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -60,6 +62,10 @@ object AppSubscriptionManager {
 
     fun canGeneratePdf(context: Context): Boolean {
         return isPro(context) || getPdfsGeneratedToday(context) < FREE_DAILY_PDF_LIMIT
+    }
+
+    fun canCreateAthlete(context: Context, currentAthleteCount: Int): Boolean {
+        return isPro(context) || currentAthleteCount < FREE_MAX_ATHLETES
     }
 
     fun recordPdfGenerated(context: Context) {

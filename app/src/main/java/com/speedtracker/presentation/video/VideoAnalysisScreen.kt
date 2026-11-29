@@ -8453,13 +8453,12 @@ fun PreCalibrationSetupDialog(
                                 val customTitle = com.speedtracker.data.ExerciseRepository.getDisplayName(pickerContext, model)
                                 val customMvt = com.speedtracker.data.ExerciseRepository.getMvt(pickerContext, model)
 
+                                val isProComplex = com.speedtracker.data.AppSubscriptionManager.isPro(pickerContext)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            // Agrega el ejercicio a la secuencia y mantiene abierta la ventana
-                                            // para que el usuario pueda sumar otro si es un Complex, o confirmar.
-                                            val nextSeq = selectedExerciseSequence + model
+                                            val nextSeq = if (isProComplex) selectedExerciseSequence + model else listOf(model)
                                             onExerciseSequenceChange(nextSeq)
                                             onVBTExerciseChange(nextSeq.first())
                                         }
@@ -8469,7 +8468,7 @@ fun PreCalibrationSetupDialog(
                                     RadioButton(
                                         selected = isSelected,
                                         onClick = {
-                                            val nextSeq = selectedExerciseSequence + model
+                                            val nextSeq = if (isProComplex) selectedExerciseSequence + model else listOf(model)
                                             onExerciseSequenceChange(nextSeq)
                                             onVBTExerciseChange(nextSeq.first())
                                         },
@@ -8499,12 +8498,20 @@ fun PreCalibrationSetupDialog(
                                         )
                                     }
 
-                                    // Botón [+ Sumar] para encadenar otro ejercicio en orden (Complex) sin cerrar la ventana
+                                    // Botón [+ Sumar] para encadenar otro ejercicio en orden (Complex - VBTLab Pro) sin cerrar la ventana
                                     Surface(
                                         onClick = {
-                                            val nextSeq = selectedExerciseSequence + model
-                                            onExerciseSequenceChange(nextSeq)
-                                            onVBTExerciseChange(nextSeq.first())
+                                            if (selectedExerciseSequence.isNotEmpty() && !isProComplex) {
+                                                Toast.makeText(
+                                                    pickerContext,
+                                                    "Las secuencias Complex (multi-ejercicio) son exclusivas de VBTLab Pro",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            } else {
+                                                val nextSeq = selectedExerciseSequence + model
+                                                onExerciseSequenceChange(nextSeq)
+                                                onVBTExerciseChange(nextSeq.first())
+                                            }
                                         },
                                         color = if (isSelected) Color(0x3300FFCC) else Color(0xFF2B333E),
                                         shape = RoundedCornerShape(6.dp),
@@ -8514,7 +8521,13 @@ fun PreCalibrationSetupDialog(
                                         )
                                     ) {
                                         Text(
-                                            text = if (orderIndices.isNotEmpty()) "+ Sumar (#${orderIndices.joinToString(",")})" else "+ Sumar",
+                                            text = if (!isProComplex && selectedExerciseSequence.isNotEmpty()) {
+                                                "Complex 🔒"
+                                            } else if (orderIndices.isNotEmpty()) {
+                                                "+ Sumar (#${orderIndices.joinToString(",")})"
+                                            } else {
+                                                "+ Sumar"
+                                            },
                                             color = if (isSelected) accentColor else Color.White,
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold,

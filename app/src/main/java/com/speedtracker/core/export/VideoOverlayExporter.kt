@@ -274,6 +274,7 @@ object VideoOverlayExporter {
         outputFile.parentFile?.mkdirs()
 
         // Normalizar timestamps si vienen en tiempo absoluto respecto al recorte
+        val isProVideoExport = com.speedtracker.data.AppSubscriptionManager.isPro(context)
         val effectivePoints = if (trackingPoints.isNotEmpty() && startMs != null && startMs > 0L && trackingPoints.first().timestampMs >= startMs) {
             trackingPoints.filter { it.timestampMs in startMs..(endMs ?: Long.MAX_VALUE) }
                 .map { it.copy(timestampMs = it.timestampMs - startMs) }
@@ -947,6 +948,19 @@ object VideoOverlayExporter {
                     }
                     canvas.drawCircle(cursorX, curY, 6.5f * density, cursorDotPaint)
                     canvas.drawCircle(cursorX, curY, 6.5f * density, cursorDotRingPaint)
+                }
+
+                // Sello sutil en Versión Gratis
+                if (!isProVideoExport) {
+                    val wmPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.argb(145, 255, 255, 255)
+                        textSize = 13f * density
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        setShadowLayer(4f, 1f, 1f, Color.argb(180, 0, 0, 0))
+                    }
+                    val wmText = "VBTLab • Versión Gratis"
+                    val wmW = wmPaint.measureText(wmText)
+                    canvas.drawText(wmText, frameW - wmW - 18f * density, frameH - 18f * density, wmPaint)
                 }
 
                 // 7. Subir textura GL eficiente reutilizando textureId preasignado

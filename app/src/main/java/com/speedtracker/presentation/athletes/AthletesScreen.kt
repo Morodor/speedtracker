@@ -69,7 +69,7 @@ fun AthletesScreen(
     var pdfSessionToView by remember { mutableStateOf<Session?>(null) }
     var summarySessionToView by remember { mutableStateOf<Session?>(null) }
     var generatedAthleteReportFile by remember { mutableStateOf<Pair<File, String>?>(null) }
-    var showAthletePdfLimitDialog by remember { mutableStateOf(false) }
+    var proUpgradeReason by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     // Estado para la Evolución e Informe de un Mismo Atleta
     var athleteForProgression by remember { mutableStateOf<User?>(null) }
@@ -85,10 +85,16 @@ fun AthletesScreen(
                 title = { Text("Fichas de Atletas", fontWeight = FontWeight.Bold) },
                 actions = {
                     if (users.isNotEmpty()) {
+                        val isProUser = com.speedtracker.data.AppSubscriptionManager.isPro(context)
                         FilledTonalButton(
                             onClick = {
-                                val target = users.find { it.id == expandedUserId } ?: users.firstOrNull()
-                                athleteForProgression = target
+                                if (com.speedtracker.data.AppSubscriptionManager.isPro(context)) {
+                                    val target = users.find { it.id == expandedUserId } ?: users.firstOrNull()
+                                    athleteForProgression = target
+                                } else {
+                                    proUpgradeReason = "Evolución e Informe (VBTLab Pro)" to
+                                        "Comparar la evolución histórica y exportar el Informe de Evolución del Atleta son funciones exclusivas de VBTLab Pro."
+                                }
                             },
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = Color(0xFF1B322C),
@@ -99,12 +105,12 @@ fun AthletesScreen(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(
-                                Icons.Default.TrendingUp,
+                                if (isProUser) Icons.Default.TrendingUp else Icons.Default.Lock,
                                 contentDescription = "Evolución del Atleta",
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Evolución e Informe", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(if (isProUser) "Evolución e Informe" else "Evolución PRO", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -117,7 +123,14 @@ fun AthletesScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showCreateDialog = true },
+                onClick = {
+                    if (com.speedtracker.data.AppSubscriptionManager.canCreateAthlete(context, users.size)) {
+                        showCreateDialog = true
+                    } else {
+                        proUpgradeReason = "Límite de Atletas (${com.speedtracker.data.AppSubscriptionManager.FREE_MAX_ATHLETES}/${com.speedtracker.data.AppSubscriptionManager.FREE_MAX_ATHLETES})" to
+                            "La versión Gratis permite hasta ${com.speedtracker.data.AppSubscriptionManager.FREE_MAX_ATHLETES} perfiles de atleta. Desbloquea VBTLab Pro para gestionar atletas ilimitados."
+                    }
+                },
                 containerColor = Color(0xFF00FFCC),
                 contentColor = Color.Black
             ) {
@@ -343,12 +356,20 @@ fun AthletesScreen(
                                 }
 
                                 // ── BOTONES DE ACCIÓN DEL ATLETA: COMPARAR SUS MEDICIONES + GENERAR INFORME PDF DEL ATLETA ──
+                                val isProAthleteTab = com.speedtracker.data.AppSubscriptionManager.isPro(context)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     FilledTonalButton(
-                                        onClick = { athleteForProgression = user },
+                                        onClick = {
+                                            if (com.speedtracker.data.AppSubscriptionManager.isPro(context)) {
+                                                athleteForProgression = user
+                                            } else {
+                                                proUpgradeReason = "Comparar Evolución (VBTLab Pro)" to
+                                                    "El análisis de evolución histórica y curvas carga–velocidad entre fechas está disponible en VBTLab Pro."
+                                            }
+                                        },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.filledTonalButtonColors(
                                             containerColor = Color(0xFF162C28),
@@ -358,15 +379,16 @@ fun AthletesScreen(
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                                     ) {
-                                        Icon(Icons.Default.TrendingUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(if (isProAthleteTab) Icons.Default.TrendingUp else Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Comparar Evolución", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                        Text(if (isProAthleteTab) "Comparar Evolución" else "Evolución PRO", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                     }
 
                                     FilledTonalButton(
                                         onClick = {
-                                            if (!com.speedtracker.data.AppSubscriptionManager.canGeneratePdf(context)) {
-                                                showAthletePdfLimitDialog = true
+                                            if (!com.speedtracker.data.AppSubscriptionManager.isPro(context)) {
+                                                proUpgradeReason = "Informe de Evolución (VBTLab Pro)" to
+                                                    "El Informe PDF de Evolución Histórica del Atleta es exclusivo de VBTLab Pro. En Gratis puedes exportar hasta 3 informes de sesión por día."
                                                 return@FilledTonalButton
                                             }
                                             val pdfFile = generateAthleteSummaryPdfReport(
@@ -375,7 +397,6 @@ fun AthletesScreen(
                                                 userSessions = userSessions
                                             )
                                             if (pdfFile != null) {
-                                                com.speedtracker.data.AppSubscriptionManager.recordPdfGenerated(context)
                                                 generatedAthleteReportFile = pdfFile to "Informe de Evolución • ${user.name}"
                                             } else {
                                                 Toast.makeText(context, "Error al generar el informe del atleta", Toast.LENGTH_SHORT).show()
@@ -390,9 +411,9 @@ fun AthletesScreen(
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                                     ) {
-                                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(if (isProAthleteTab) Icons.Default.PictureAsPdf else Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Informe del Atleta", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                        Text(if (isProAthleteTab) "Informe del Atleta" else "Informe PRO", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
 
@@ -541,7 +562,8 @@ fun AthletesScreen(
                 allSessions = allSessions,
                 onGeneratePdfReport = { targetUser, filteredSessions ->
                     if (!com.speedtracker.data.AppSubscriptionManager.canGeneratePdf(context)) {
-                        showAthletePdfLimitDialog = true
+                        proUpgradeReason = "Límite diario alcanzado (3/3 PDFs)" to
+                            "La versión Gratis permite exportar hasta 3 informes PDF por día. Pásate a VBTLab Pro para exportaciones ilimitadas y tu nombre de Entrenador en los reportes."
                     } else {
                         athleteReportTarget = targetUser to filteredSessions
                         val pdfFile = generateAthleteSummaryPdfReport(
@@ -617,17 +639,17 @@ fun AthletesScreen(
             }
         }
 
-        if (showAthletePdfLimitDialog) {
+        proUpgradeReason?.let { (reasonTitle, reasonSubtitle) ->
             com.speedtracker.presentation.components.ProUpgradeDialog(
-                reasonTitle = "Límite diario alcanzado (3/3 PDFs)",
-                reasonSubtitle = "La versión Gratis permite exportar hasta 3 informes PDF por día. Pásate a VBTLab Pro para exportaciones ilimitadas y tu nombre de Entrenador en los reportes.",
+                reasonTitle = reasonTitle,
+                reasonSubtitle = reasonSubtitle,
                 onActivateProDemo = if (com.speedtracker.BuildConfig.DEBUG) {
                     {
                         com.speedtracker.data.AppSubscriptionManager.setPro(context, true)
-                        showAthletePdfLimitDialog = false
+                        proUpgradeReason = null
                     }
                 } else null,
-                onDismiss = { showAthletePdfLimitDialog = false }
+                onDismiss = { proUpgradeReason = null }
             )
         }
 
