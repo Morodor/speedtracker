@@ -6104,6 +6104,32 @@ fun AnalysisResultVideoPreview(
 
     val isVertical = if (videoNativeWidth > 0 && videoNativeHeight > 0) videoNativeHeight > videoNativeWidth else true
     val previewHeight = if (isVertical) 405.dp else 265.dp
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val previewScope = rememberCoroutineScope()
+    var isSavingFrame by remember { mutableStateOf(false) }
+
+    fun togglePlayPause() {
+        previewVideoViewRef?.let { vv ->
+            if (isPlaying) {
+                val actualPos = vv.currentPosition.toLong().coerceIn(trimStartMs, effectiveEndMs)
+                vv.pause()
+                isPlaying = false
+                currentPosMs = actualPos
+                lastSyncPositionMs = actualPos
+                lastSyncWallClockMs = android.os.SystemClock.elapsedRealtime()
+                seekVideoAccurate(previewPlayerRef, vv, actualPos)
+            } else {
+                val startFrom = if (currentPosMs >= effectiveEndMs - 50L) trimStartMs else currentPosMs
+                currentPosMs = startFrom
+                lastSyncPositionMs = startFrom
+                lastSyncWallClockMs = android.os.SystemClock.elapsedRealtime()
+                previewStillBitmap = null
+                seekVideoAccurate(previewPlayerRef, vv, startFrom)
+                vv.start()
+                isPlaying = true
+            }
+        }
+    }
 
     fun applySpeed(speed: Float) {
         playbackSpeed = speed
@@ -6193,12 +6219,17 @@ fun AnalysisResultVideoPreview(
         )
     ) {
         Column {
-            // Contenedor del video con Canvas de trayectoria superpuesto centrado
+            // Contenedor del video con Canvas de trayectoria superpuesto centrado (pinchar sobre el video pausa/reproduce)
+            val videoTapInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(previewHeight)
-                    .background(Color.Black),
+                    .background(Color.Black)
+                    .clickable(
+                        interactionSource = videoTapInteraction,
+                        indication = null
+                    ) { togglePlayPause() },
                 contentAlignment = Alignment.Center
             ) {
                 val boxW = constraints.maxWidth.toFloat()
@@ -6452,26 +6483,7 @@ fun AnalysisResultVideoPreview(
                             )
                         }
                     }
-
-                    // Icono central sutil cuando está en pausa
-                    if (!isPlaying) {
-                        Surface(
-                            color = Color(0x88000000),
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .size(54.dp)
-                                .align(Alignment.Center)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.PlayArrow,
-                                    contentDescription = "Pausado",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                            }
-                        }
-                    }
+                    // En pausa no mostramos ningún icono central para no tapar el fotograma a rescatar
                 }
 
                 // HUD Superior Izquierdo: Telemetría instantánea alineada al costado izquierdo con ranuras fijas (Cero temblor o vibración)
@@ -6663,28 +6675,7 @@ fun AnalysisResultVideoPreview(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
-                            onClick = {
-                                previewVideoViewRef?.let { vv ->
-                                    if (isPlaying) {
-                                        val actualPos = vv.currentPosition.toLong().coerceIn(trimStartMs, effectiveEndMs)
-                                        vv.pause()
-                                        isPlaying = false
-                                        currentPosMs = actualPos
-                                        lastSyncPositionMs = actualPos
-                                        lastSyncWallClockMs = android.os.SystemClock.elapsedRealtime()
-                                        seekVideoAccurate(previewPlayerRef, vv, actualPos)
-                                    } else {
-                                        val startFrom = if (currentPosMs >= effectiveEndMs - 50L) trimStartMs else currentPosMs
-                                        currentPosMs = startFrom
-                                        lastSyncPositionMs = startFrom
-                                        lastSyncWallClockMs = android.os.SystemClock.elapsedRealtime()
-                                        previewStillBitmap = null
-                                        seekVideoAccurate(previewPlayerRef, vv, startFrom)
-                                        vv.start()
-                                        isPlaying = true
-                                    }
-                                }
-                            },
+                            onClick = { togglePlayPause() },
                             modifier = Modifier.size(42.dp)
                         ) {
                             Icon(
@@ -6846,9 +6837,10 @@ fun AnalysisResultVideoPreview(
                         }
                     }
 
-                    // Selector de velocidad (cámara lenta) y botón de Gráficos Overlay centrado
+                    // Selector de velocidad (cámara lenta) + botón para guardar el fotograma actual
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Controles de velocidad a la izquierda
@@ -6885,6 +6877,58 @@ fun AnalysisResultVideoPreview(
                                 }
                             }
                         }
+
+                        // Botón pequeño para guardar la imagen del fotograma actual en Galería
+                        Surface(
+                            onClick = {
+                                if (!isSavingFrame) {
+                                    isSavingFrame = true
+                                    val captureMs = currentPosMs.coerceIn(trimStartMs, effectiveEndMs)
+                                    val elapsedInTrim = (captureMs - trimStartMs).coerceAtLeast(0L)
+                                    previewScope.launch {
+                                        val saved = saveAnalyzedFrameToGallery(
+                                            context = context,
+                                            videoUriString = videoUriString,
+                                            timeMs = captureMs,
+                                            elapsedInTrimMs = elapsedInTrim,
+                                            trackingPoints = trackingPoints,
+                                            calibratedPlateRadius = calibratedPlateRadius,
+                                            mode = mode,
+                                            stillBitmapFallback = previewStillBitmap
+                                        )
+                                        isSavingFrame = false
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            if (saved) "Fotograma guardado en Galería" else "No se pudo guardar el fotograma",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFF1F2A28),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x8800FFCC)),
+                            modifier = Modifier.height(28.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PhotoCamera,
+                                    contentDescription = "Guardar fotograma",
+                                    tint = Color(0xFF00FFCC),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (isSavingFrame) "Guardando..." else "Foto",
+                                    color = Color(0xFF00FFCC),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -6892,6 +6936,88 @@ fun AnalysisResultVideoPreview(
     }
 }
 
+
+suspend fun saveAnalyzedFrameToGallery(
+    context: android.content.Context,
+    videoUriString: String,
+    timeMs: Long,
+    elapsedInTrimMs: Long,
+    trackingPoints: List<VideoFrameTrackingPoint>,
+    calibratedPlateRadius: Float?,
+    mode: String,
+    stillBitmapFallback: android.graphics.Bitmap?
+): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val rawBmp = stillBitmapFallback ?: run {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, Uri.parse(videoUriString))
+                retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
+                    ?: retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } finally {
+                try { retriever.release() } catch (_: Exception) {}
+            }
+        } ?: return@withContext false
+
+        val outBmp = rawBmp.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+        val canvas = android.graphics.Canvas(outBmp)
+        val activePoints = trackingPoints.filter { it.timestampMs <= elapsedInTrimMs }
+        val currentPoint = activePoints.lastOrNull() ?: trackingPoints.firstOrNull()
+
+        if (activePoints.size > 1) {
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = (outBmp.width * 0.006f).coerceAtLeast(4f)
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                color = android.graphics.Color.parseColor("#00FFCC")
+            }
+            val path = android.graphics.Path()
+            activePoints.forEachIndexed { i, pt ->
+                if (!pt.isConcentric && !pt.isEccentric && pt.velocityMps <= 0.15 && mode == "VBT") return@forEachIndexed
+                if (i == 0 || path.isEmpty) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+            }
+            canvas.drawPath(path, p)
+        }
+
+        if (currentPoint != null) {
+            val radius = calibratedPlateRadius?.takeIf { it > 10f } ?: (outBmp.height * 0.075f)
+            val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = (outBmp.width * 0.004f).coerceAtLeast(3f)
+                color = android.graphics.Color.parseColor("#00FFCC")
+            }
+            canvas.drawCircle(currentPoint.x, currentPoint.y, radius, ringPaint)
+            canvas.drawCircle(currentPoint.x, currentPoint.y, (radius * 0.28f).coerceAtLeast(10f), ringPaint)
+        }
+
+        val fileName = "SpeedTracker_Frame_${System.currentTimeMillis()}.jpg"
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_PICTURES}/SpeedTracker")
+            }
+            val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return@withContext false
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, out)
+            } ?: return@withContext false
+        } else {
+            val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES), "SpeedTracker")
+            if (!dir.exists()) dir.mkdirs()
+            val file = File(dir, fileName)
+            java.io.FileOutputStream(file).use { out ->
+                outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, out)
+            }
+            android.media.MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("image/jpeg"), null)
+        }
+        true
+    } catch (e: Exception) {
+        e.printStackTrace()
+        false
+    }
+}
 
 fun seekVideoAccurate(mp: MediaPlayer?, vv: VideoView?, targetMs: Long) {
     if (mp != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
