@@ -21,8 +21,8 @@ class UserRepository(context: Context) {
     }
 
     private fun ensureDefaultLuXiaojunExample(context: Context) {
-        if (prefs.getBoolean("seeded_lu_xiaojun_snatch_v1", false)) return
-        prefs.edit().putBoolean("seeded_lu_xiaojun_snatch_v1", true).apply()
+        if (prefs.getBoolean("seeded_lu_xiaojun_snatch_v2", false)) return
+        prefs.edit().putBoolean("seeded_lu_xiaojun_snatch_v2", true).apply()
 
         val currentUsers = getUsers().toMutableList()
         var luUser = currentUsers.find { it.name.equals("Lu Xiaojun", ignoreCase = true) }
@@ -35,42 +35,55 @@ class UserRepository(context: Context) {
             setActiveUserId(luUser.id)
         }
 
-        val existingSessions = getSessions().toMutableList()
-        val hasSnatchDemo = existingSessions.any { it.userId == luUser.id && it.activityType.contains("Snatch", ignoreCase = true) }
-        if (!hasSnatchDemo) {
-            val demoVideoPath = try {
-                val videoDir = java.io.File(context.filesDir, "saved_videos").apply { mkdirs() }
-                val outVideo = java.io.File(videoDir, "Lu_Xiaojun_Snatch_Demo.mp4")
-                if (!outVideo.exists()) {
-                    context.resources.openRawResource(com.speedtracker.R.raw.sample_snatch).use { input ->
-                        java.io.FileOutputStream(outVideo).use { output ->
-                            input.copyTo(output)
-                        }
-                    }
+        val demoVideoPath = try {
+            val videoDir = java.io.File(context.filesDir, "saved_videos").apply { mkdirs() }
+            val outVideo = java.io.File(videoDir, "Lu_Xiaojun_Snatch_Analyzed.mp4")
+            context.resources.openRawResource(com.speedtracker.R.raw.lu_xiaojun_snatch_analyzed).use { input ->
+                java.io.FileOutputStream(outVideo).use { output ->
+                    input.copyTo(output)
                 }
-                outVideo.absolutePath
-            } catch (_: Exception) {
-                null
             }
-
-            existingSessions.add(
-                Session(
-                    id = "lu_xiaojun_snatch_example",
-                    userId = luUser.id,
-                    activityType = "VBT (Arranque (Snatch))",
-                    result = 2.18,
-                    meanVelocity = 1.42,
-                    vmpVelocity = 1.54,
-                    loadKg = 135.0,
-                    powerWatts = 3240.0,
-                    powerWattsPerKg = 42.1,
-                    horizontalDeviationCm = 4.8,
-                    videoExportPath = demoVideoPath,
-                    timestamp = System.currentTimeMillis()
-                )
-            )
-            prefs.edit().putString("sessions", gson.toJson(existingSessions)).apply()
+            outVideo.absolutePath
+        } catch (_: Exception) {
+            null
         }
+
+        val demoPdfPath = try {
+            val reportsDir = java.io.File(context.filesDir, "reports").apply { mkdirs() }
+            val outPdf = java.io.File(reportsDir, "Lu_Xiaojun_Snatch_Report.pdf")
+            context.resources.openRawResource(com.speedtracker.R.raw.lu_xiaojun_snatch_report).use { input ->
+                java.io.FileOutputStream(outPdf).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            outPdf.absolutePath
+        } catch (_: Exception) {
+            null
+        }
+
+        // Reemplazar el ejemplo anterior v1 (si existía) o agregar el ejemplo real analizado
+        val existingSessions = getSessions()
+            .filterNot { it.id == "lu_xiaojun_snatch_example" }
+            .toMutableList()
+
+        existingSessions.add(
+            Session(
+                id = "lu_xiaojun_snatch_example",
+                userId = luUser.id,
+                activityType = "VBT (Arranque (Snatch))",
+                result = 3.29,
+                meanVelocity = 0.95,
+                vmpVelocity = 1.13,
+                loadKg = 50.0,
+                powerWatts = 1884.0,
+                powerWattsPerKg = 24.5,
+                horizontalDeviationCm = 9.5,
+                videoExportPath = demoVideoPath,
+                pdfReportPath = demoPdfPath,
+                timestamp = System.currentTimeMillis()
+            )
+        )
+        prefs.edit().putString("sessions", gson.toJson(existingSessions)).apply()
     }
 
     fun saveUser(name: String, weight: Double): User {
