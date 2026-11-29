@@ -7729,50 +7729,14 @@ fun PreCalibrationSetupDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // 1. Campo: Tipo de Ejercicio (Tradicionales Hill | Olímpicos DLP | Balísticos-Explosivos Saltos)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showExerciseTypePickerPopup = true }
-                ) {
-                    Text(
-                        text = "Tipo de Ejercicio",
-                        color = labelColor,
-                        fontSize = 11.5.sp
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = currentExerciseTypeLabel,
-                            color = valueColor,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            Icons.Default.ArrowDropDown,
-                            contentDescription = "Seleccionar tipo de ejercicio",
-                            tint = labelColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Divider(color = lineColor, thickness = 1.dp)
-                }
-
-                // 2. Campo: Ejercicio Específico (filtrado automáticamente según el Tipo de Ejercicio elegido)
+                // 1. Campo unificado: Ejercicio o Complex (incluye selector de Ley de Hill / DLP / Saltos adentro)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showExercisePickerPopup = true }
                 ) {
                     Text(
-                        text = "Ejercicio",
+                        text = "Ejercicio o Complex",
                         color = labelColor,
                         fontSize = 11.5.sp
                     )
@@ -8210,60 +8174,91 @@ fun PreCalibrationSetupDialog(
                             }
                         }
 
-                        // Selector rápido integrado para cambiar entre Ley de Hill y DLP sin perder el Complex armado
-                        if (currentMode == "VBT") {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        // Selector rápido integrado para cambiar entre Ley de Hill, DLP y Saltos sin perder el Complex armado
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val isHillActive = currentMode == "VBT" && setupFamily == VBTExerciseFamily.HILL_TRADITIONAL
+                            val isDlpActive = currentMode == "VBT" && setupFamily == VBTExerciseFamily.DLP_OLYMPIC
+                            val isJumpActive = currentMode == "JUMP"
+
+                            Surface(
+                                onClick = {
+                                    onModeChange("VBT")
+                                    onFamilyChange(VBTExerciseFamily.HILL_TRADITIONAL)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isHillActive) accentColor.copy(alpha = 0.22f) else Color(0xFF14181E),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    if (isHillActive) 2.dp else 1.dp,
+                                    if (isHillActive) accentColor else Color(0xFF2D3744)
+                                ),
+                                shadowElevation = if (isHillActive) 8.dp else 0.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
                             ) {
-                                val isHillActive = setupFamily == VBTExerciseFamily.HILL_TRADITIONAL
-                                val isDlpActive = setupFamily == VBTExerciseFamily.DLP_OLYMPIC
-
-                                Surface(
-                                    onClick = { onFamilyChange(VBTExerciseFamily.HILL_TRADITIONAL) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isHillActive) accentColor.copy(alpha = 0.22f) else Color(0xFF14181E),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        if (isHillActive) 2.dp else 1.dp,
-                                        if (isHillActive) accentColor else Color(0xFF2D3744)
-                                    ),
-                                    shadowElevation = if (isHillActive) 8.dp else 0.dp,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = "Ley de Hill",
-                                            color = if (isHillActive) accentColor else Color(0xFF94A3B8),
-                                            fontSize = 14.sp,
-                                            fontWeight = if (isHillActive) FontWeight.ExtraBold else FontWeight.SemiBold
-                                        )
-                                    }
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                    Text(
+                                        text = "Ley de Hill",
+                                        color = if (isHillActive) accentColor else Color(0xFF94A3B8),
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        fontWeight = if (isHillActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                                    )
                                 }
+                            }
 
-                                Surface(
-                                    onClick = { onFamilyChange(VBTExerciseFamily.DLP_OLYMPIC) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isDlpActive) accentColor.copy(alpha = 0.22f) else Color(0xFF14181E),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        if (isDlpActive) 2.dp else 1.dp,
-                                        if (isDlpActive) accentColor else Color(0xFF2D3744)
-                                    ),
-                                    shadowElevation = if (isDlpActive) 8.dp else 0.dp,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = "DLP (Olímpicos)",
-                                            color = if (isDlpActive) accentColor else Color(0xFF94A3B8),
-                                            fontSize = 14.sp,
-                                            fontWeight = if (isDlpActive) FontWeight.ExtraBold else FontWeight.SemiBold
-                                        )
-                                    }
+                            Surface(
+                                onClick = {
+                                    onModeChange("VBT")
+                                    onFamilyChange(VBTExerciseFamily.DLP_OLYMPIC)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDlpActive) accentColor.copy(alpha = 0.22f) else Color(0xFF14181E),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    if (isDlpActive) 2.dp else 1.dp,
+                                    if (isDlpActive) accentColor else Color(0xFF2D3744)
+                                ),
+                                shadowElevation = if (isDlpActive) 8.dp else 0.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                    Text(
+                                        text = "DLP (Olímpicos)",
+                                        color = if (isDlpActive) accentColor else Color(0xFF94A3B8),
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        fontWeight = if (isDlpActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = { onModeChange("JUMP") },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isJumpActive) accentColor.copy(alpha = 0.22f) else Color(0xFF14181E),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    if (isJumpActive) 2.dp else 1.dp,
+                                    if (isJumpActive) accentColor else Color(0xFF2D3744)
+                                ),
+                                shadowElevation = if (isJumpActive) 8.dp else 0.dp,
+                                modifier = Modifier
+                                    .weight(0.85f)
+                                    .height(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                    Text(
+                                        text = "Saltos",
+                                        color = if (isJumpActive) accentColor else Color(0xFF94A3B8),
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        fontWeight = if (isJumpActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                                    )
                                 }
                             }
                         }
