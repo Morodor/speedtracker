@@ -8174,15 +8174,14 @@ fun PreCalibrationSetupDialog(
                             }
                         }
 
-                        // Selector rápido integrado para cambiar entre Ley de Hill, DLP y Saltos sin perder el Complex armado
+                        // Selector rápido integrado para cambiar entre Ley de Hill y DLP sin perder el Complex armado
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            val isHillActive = currentMode == "VBT" && setupFamily == VBTExerciseFamily.HILL_TRADITIONAL
-                            val isDlpActive = currentMode == "VBT" && setupFamily == VBTExerciseFamily.DLP_OLYMPIC
-                            val isJumpActive = currentMode == "JUMP"
+                            val isHillActive = setupFamily == VBTExerciseFamily.HILL_TRADITIONAL
+                            val isDlpActive = setupFamily == VBTExerciseFamily.DLP_OLYMPIC
 
                             Surface(
                                 onClick = {
@@ -8200,11 +8199,11 @@ fun PreCalibrationSetupDialog(
                                     .weight(1f)
                                     .height(42.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                                     Text(
                                         text = "Ley de Hill",
                                         color = if (isHillActive) accentColor else Color(0xFF94A3B8),
-                                        fontSize = 12.5.sp,
+                                        fontSize = 13.5.sp,
                                         maxLines = 1,
                                         fontWeight = if (isHillActive) FontWeight.ExtraBold else FontWeight.SemiBold
                                     )
@@ -8227,37 +8226,13 @@ fun PreCalibrationSetupDialog(
                                     .weight(1f)
                                     .height(42.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                                     Text(
                                         text = "DLP (Olímpicos)",
                                         color = if (isDlpActive) accentColor else Color(0xFF94A3B8),
-                                        fontSize = 12.5.sp,
+                                        fontSize = 13.5.sp,
                                         maxLines = 1,
                                         fontWeight = if (isDlpActive) FontWeight.ExtraBold else FontWeight.SemiBold
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                onClick = { onModeChange("JUMP") },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isJumpActive) accentColor.copy(alpha = 0.22f) else Color(0xFF14181E),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    if (isJumpActive) 2.dp else 1.dp,
-                                    if (isJumpActive) accentColor else Color(0xFF2D3744)
-                                ),
-                                shadowElevation = if (isJumpActive) 8.dp else 0.dp,
-                                modifier = Modifier
-                                    .weight(0.85f)
-                                    .height(42.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
-                                    Text(
-                                        text = "Saltos",
-                                        color = if (isJumpActive) accentColor else Color(0xFF94A3B8),
-                                        fontSize = 12.5.sp,
-                                        maxLines = 1,
-                                        fontWeight = if (isJumpActive) FontWeight.ExtraBold else FontWeight.SemiBold
                                     )
                                 }
                             }
