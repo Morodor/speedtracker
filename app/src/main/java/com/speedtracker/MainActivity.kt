@@ -6,11 +6,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -24,6 +24,7 @@ import com.speedtracker.presentation.camera.CameraTutorialScreen
 import com.speedtracker.presentation.dashboard.DashboardScreen
 import com.speedtracker.presentation.exercises.ExercisesScreen
 import com.speedtracker.presentation.history.HistoryScreen
+import com.speedtracker.presentation.settings.SettingsScreen
 import com.speedtracker.presentation.splash.SplashScreen
 import com.speedtracker.presentation.splash.UserSelectionScreen
 import com.speedtracker.presentation.video.VideoAnalysisScreen
@@ -133,18 +134,6 @@ fun SpeedTrackerApp() {
                                 )
                             )
                             NavigationBarItem(
-                                selected = false,
-                                onClick = { activeOverlay = "quick_camera" },
-                                icon = { Icon(Icons.Default.Bolt, contentDescription = "Rápido") },
-                                label = { Text("Rápido", fontSize = 10.sp, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color(0xFFFF9800),
-                                    selectedTextColor = Color(0xFFFF9800),
-                                    unselectedIconColor = Color(0xFFFF9800),
-                                    unselectedTextColor = Color(0xFFFF9800)
-                                )
-                            )
-                            NavigationBarItem(
                                 selected = currentTab == "exercises",
                                 onClick = { currentTab = "exercises" },
                                 icon = { Icon(Icons.Default.FitnessCenter, contentDescription = "Ejercicios") },
@@ -175,6 +164,19 @@ fun SpeedTrackerApp() {
                                 onClick = { currentTab = "history" },
                                 icon = { Icon(Icons.Default.History, contentDescription = "Historial") },
                                 label = { Text("Historial", fontSize = 10.sp, maxLines = 1) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color.Black,
+                                    selectedTextColor = Color(0xFF00FFCC),
+                                    indicatorColor = Color(0xFF00FFCC),
+                                    unselectedIconColor = Color.Gray,
+                                    unselectedTextColor = Color.Gray
+                                )
+                            )
+                            NavigationBarItem(
+                                selected = currentTab == "settings",
+                                onClick = { currentTab = "settings" },
+                                icon = { Icon(Icons.Default.Settings, contentDescription = "Ajustes") },
+                                label = { Text("Ajustes", fontSize = 10.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Color.Black,
                                     selectedTextColor = Color(0xFF00FFCC),
@@ -219,6 +221,9 @@ fun SpeedTrackerApp() {
                             }
                             "history" -> {
                                 HistoryScreen(userRepository = userRepository)
+                            }
+                            "settings" -> {
+                                SettingsScreen()
                             }
                         }
                     }
