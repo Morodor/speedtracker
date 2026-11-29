@@ -601,11 +601,11 @@ object BiomechanicalPdfReportGenerator {
                 }
                 canvas.drawText(rLabel, rx + 4f, ry + 11f, textPaint)
 
-                // Peak Velocity
+                // Peak & Mean Velocity
                 textPaint.color = Color.WHITE
-                textPaint.textSize = 8.5f
+                textPaint.textSize = 8.2f
                 textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                canvas.drawText(String.format(Locale.US, "%.2f m/s", r.peakVelocity), rx + 4f, ry + 23f, textPaint)
+                canvas.drawText(String.format(Locale.US, "VP %.2f | MV %.2f", r.peakVelocity, r.meanVelocity), rx + 4f, ry + 23f, textPaint)
 
                 // Loss badge or Best tag
                 textPaint.textSize = 7f
@@ -762,15 +762,158 @@ object BiomechanicalPdfReportGenerator {
         drawWrappedParagraph(canvas, eval.loadRecommendation, marginX + 8f, recBoxTop + 23f, contentW - 18f, 10f, textPaint)
 
         // 8. Pie de Página
-        textPaint.color = Color.parseColor("#94A3B8")
+        val totalPages = if (isMultiRepOrComplex) 2 else 1
+        textPaint.color = labelTextColor
         textPaint.textSize = 7.5f
         textPaint.typeface = Typeface.DEFAULT
-        canvas.drawText("Speed Tracker v1.9 • Laboratorio VBT & Cinemática • Validación Científica (González-Badillo / Sánchez-Medina)", 24f, 826f, textPaint)
-        val copyRight = "Pág 1 de 1"
+        canvas.drawText("Speed Tracker • Laboratorio VBT & Cinemática • Validación Científica (González-Badillo / Sánchez-Medina)", 24f, 826f, textPaint)
+        val copyRight = "Pág 1 de $totalPages"
         val crW = textPaint.measureText(copyRight)
         canvas.drawText(copyRight, 571f - crW, 826f, textPaint)
 
         pdfDocument.finishPage(page)
+
+        // 9. Página 2 (cuando es Complex o Serie Multi-Rep): Valores separados por cada movimiento
+        if (isMultiRepOrComplex) {
+            val page2Info = PdfDocument.PageInfo.Builder(595, 842, 2).create()
+            val page2 = pdfDocument.startPage(page2Info)
+            val c2 = page2.canvas
+            c2.drawColor(pageBgColor)
+
+            // Encabezado Página 2
+            paint.color = if (isDarkTheme) Color.parseColor("#111827") else Color.parseColor("#0F172A")
+            paint.style = Paint.Style.FILL
+            val h2Rect = RectF(20f, 20f, 575f, 76f)
+            c2.drawRoundRect(h2Rect, 8f, 8f, paint)
+
+            textPaint.color = Color.parseColor("#00FFCC")
+            textPaint.textSize = 13f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            c2.drawText("⚡ DESGLOSE POR MOVIMIENTO • SERIE / COMPLEX", 36f, 44f, textPaint)
+
+            textPaint.color = Color.WHITE
+            textPaint.textSize = 9f
+            textPaint.typeface = Typeface.DEFAULT
+            c2.drawText("Atleta: $athleteName  •  Carga: ${loadKg.toInt()} kg  •  ${finalReps.size} movimientos registrados", 36f, 63f, textPaint)
+
+            val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
+            val safeBodyWeight = athleteWeightKg.coerceAtLeast(30.0)
+            var cardY = 92f
+            val cardH = 104f
+            val cardGap = 10f
+
+            finalReps.take(6).forEachIndexed { idx, r ->
+                val rawPhaseName = exerciseSequenceNames.getOrNull(idx)
+                val moveTitle = when {
+                    !rawPhaseName.isNullOrBlank() -> "${idx + 1}. $rawPhaseName"
+                    exerciseName.contains("+") || exerciseName.contains("Complex", ignoreCase = true) -> "${idx + 1}. Fase ${idx + 1}"
+                    else -> "${idx + 1}. Repetición ${idx + 1}"
+                }
+
+                val cRect = RectF(20f, cardY, 575f, cardY + cardH)
+                paint.color = cardBgColor
+                paint.style = Paint.Style.FILL
+                c2.drawRoundRect(cRect, 8f, 8f, paint)
+
+                val isBest = r.peakVelocity == bestPeak
+                paint.color = if (isBest) accentHighlightColor else borderColor
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = if (isBest) 1.4f else 1f
+                c2.drawRoundRect(cRect, 8f, 8f, paint)
+                paint.style = Paint.Style.FILL
+
+                // Título del movimiento y badge de retención
+                textPaint.color = if (isBest) accentHighlightColor else primaryTextColor
+                textPaint.textSize = 11f
+                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                c2.drawText(moveTitle, 34f, cardY + 21f, textPaint)
+
+                val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
+                val badgeTxt = if (isBest) "★ PICO MÁXIMO" else String.format(Locale.US, "Pérdida: -%.1f%%", dropPct)
+                textPaint.color = if (isBest) {
+                    Color.parseColor("#10B981")
+                } else if (dropPct <= 10.0) {
+                    Color.parseColor("#38BDF8")
+                } else if (dropPct <= 20.0) {
+                    Color.parseColor("#F59E0B")
+                } else {
+                    Color.parseColor("#EF4444")
+                }
+                textPaint.textSize = 9.5f
+                val bW = textPaint.measureText(badgeTxt)
+                c2.drawText(badgeTxt, 561f - bW, cardY + 21f, textPaint)
+
+                paint.color = rowBorderColor
+                c2.drawLine(34f, cardY + 28f, 561f, cardY + 28f, paint)
+
+                // Cálculo biomecánico individual del movimiento
+                val estVmp = (r.meanVelocity * 1.05).coerceAtMost(r.peakVelocity)
+                val estAccel = (r.peakVelocity / 0.55).coerceIn(0.5, 6.0) * 1.5
+                val estForceN = loadKg * (9.81 + estAccel)
+                val estPowerW = estForceN * r.peakVelocity
+                val estRelPower = estPowerW / safeBodyWeight
+                val romCm = (r.romMeters * 100.0).toInt().coerceAtLeast(15)
+
+                val matchedModel = if (!rawPhaseName.isNullOrBlank()) {
+                    com.speedtracker.core.math.VBTExerciseModel.values().find {
+                        it.shortName.equals(rawPhaseName.trim(), ignoreCase = true) ||
+                            it.displayName.contains(rawPhaseName.trim(), ignoreCase = true)
+                    }
+                } else null
+                val estMove1RM = matchedModel?.estimateOneRM(loadKg, r.peakVelocity, r.meanVelocity)
+                    ?: (loadKg / ((140.0 - 28.5 * r.peakVelocity).coerceIn(35.0, 98.0) / 100.0)).coerceAtLeast(loadKg)
+
+                val colsX = listOf(34f, 214f, 394f)
+                val topRowLabels = listOf(
+                    "VELOCIDAD PICO (VP)" to String.format(Locale.US, "%.2f m/s", r.peakVelocity),
+                    "VELOCIDAD MEDIA (MV)" to String.format(Locale.US, "%.2f m/s", r.meanVelocity),
+                    "VEL. PROPULSIVA (VMP)" to String.format(Locale.US, "%.2f m/s", estVmp)
+                )
+                val botRowLabels = listOf(
+                    "POTENCIA MECÁNICA" to "${estPowerW.toInt()} W (${String.format(Locale.US, "%.1f", estRelPower)} W/kg)",
+                    "DESPLAZAMIENTO (ROM)" to "$romCm cm",
+                    "1RM EST. / CARGA" to "${estMove1RM.toInt()} kg (${loadKg.toInt()} kg)"
+                )
+
+                topRowLabels.forEachIndexed { cIdx, (lbl, valStr) ->
+                    val x = colsX[cIdx]
+                    textPaint.color = labelTextColor
+                    textPaint.textSize = 7.5f
+                    textPaint.typeface = Typeface.DEFAULT
+                    c2.drawText(lbl, x, cardY + 44f, textPaint)
+
+                    textPaint.color = if (cIdx == 0) accentHighlightColor else primaryTextColor
+                    textPaint.textSize = 10.5f
+                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    c2.drawText(valStr, x, cardY + 58f, textPaint)
+                }
+
+                botRowLabels.forEachIndexed { cIdx, (lbl, valStr) ->
+                    val x = colsX[cIdx]
+                    textPaint.color = labelTextColor
+                    textPaint.textSize = 7.5f
+                    textPaint.typeface = Typeface.DEFAULT
+                    c2.drawText(lbl, x, cardY + 77f, textPaint)
+
+                    textPaint.color = primaryTextColor
+                    textPaint.textSize = 10f
+                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    c2.drawText(valStr, x, cardY + 91f, textPaint)
+                }
+
+                cardY += cardH + cardGap
+            }
+
+            textPaint.color = labelTextColor
+            textPaint.textSize = 7.5f
+            textPaint.typeface = Typeface.DEFAULT
+            c2.drawText("Speed Tracker • Comparativa por movimiento del Complex (útil para comparar entre series)", 24f, 826f, textPaint)
+            val p2Str = "Pág 2 de 2"
+            val p2W = textPaint.measureText(p2Str)
+            c2.drawText(p2Str, 571f - p2W, 826f, textPaint)
+
+            pdfDocument.finishPage(page2)
+        }
 
         // Guardar archivo PDF en almacenamiento interno accesible para informes
         val reportsDir = File(context.filesDir, "reports").apply { mkdirs() }
@@ -1028,30 +1171,37 @@ object BiomechanicalPdfReportGenerator {
         return Bitmap.createScaledBitmap(softBmp, targetW, targetH, true)
     }
 
-    suspend fun renderPdfPageToBitmap(pdfFile: File): Bitmap? = withContext(Dispatchers.IO) {
-        if (!pdfFile.exists()) return@withContext null
+    suspend fun renderPdfPageToBitmap(pdfFile: File): Bitmap? =
+        renderPdfAllPagesToBitmaps(pdfFile).firstOrNull()
+
+    suspend fun renderPdfAllPagesToBitmaps(pdfFile: File): List<Bitmap> = withContext(Dispatchers.IO) {
+        if (!pdfFile.exists()) return@withContext emptyList()
         var pfd: android.os.ParcelFileDescriptor? = null
         var renderer: android.graphics.pdf.PdfRenderer? = null
-        var page: android.graphics.pdf.PdfRenderer.Page? = null
+        val bitmaps = mutableListOf<Bitmap>()
         try {
             pfd = android.os.ParcelFileDescriptor.open(pdfFile, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
             renderer = android.graphics.pdf.PdfRenderer(pfd)
-            if (renderer.pageCount > 0) {
-                page = renderer.openPage(0)
-                val bmpW = (page.width * 2).coerceAtLeast(595)
-                val bmpH = (page.height * 2).coerceAtLeast(842)
-                val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bitmap)
-                canvas.drawColor(Color.parseColor("#F8FAFC"))
-                page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                return@withContext bitmap
+            for (pageIndex in 0 until renderer.pageCount) {
+                var page: android.graphics.pdf.PdfRenderer.Page? = null
+                try {
+                    page = renderer.openPage(pageIndex)
+                    val bmpW = (page.width * 2).coerceAtLeast(595)
+                    val bmpH = (page.height * 2).coerceAtLeast(842)
+                    val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bitmap)
+                    canvas.drawColor(Color.parseColor("#F8FAFC"))
+                    page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    bitmaps.add(bitmap)
+                } finally {
+                    try { page?.close() } catch (e: Exception) {}
+                }
             }
-            null
+            bitmaps
         } catch (e: Exception) {
             e.printStackTrace()
-            null
+            bitmaps
         } finally {
-            try { page?.close() } catch (e: Exception) {}
             try { renderer?.close() } catch (e: Exception) {}
             try { pfd?.close() } catch (e: Exception) {}
         }

@@ -618,12 +618,12 @@ fun SavedPdfReportDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    var renderedBitmap by remember(pdfFile) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var renderedPages by remember(pdfFile) { mutableStateOf<List<android.graphics.Bitmap>>(emptyList()) }
     var isLoading by remember(pdfFile) { mutableStateOf(true) }
 
     LaunchedEffect(pdfFile) {
         isLoading = true
-        renderedBitmap = BiomechanicalPdfReportGenerator.renderPdfPageToBitmap(pdfFile)
+        renderedPages = BiomechanicalPdfReportGenerator.renderPdfAllPagesToBitmaps(pdfFile)
         isLoading = false
     }
 
@@ -713,25 +713,27 @@ fun SavedPdfReportDialog(
                         .background(if (isDarkTheme == false) Color(0xFFF8FAFC) else Color(0xFF0B0F17)),
                     contentAlignment = Alignment.Center
                 ) {
-                    val bmp = renderedBitmap
                     if (isLoading) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = Color(0xFF0F172A))
+                            CircularProgressIndicator(color = Color(0xFF00FFCC))
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Renderizando Informe Biomecánico...", color = Color(0xFF0F172A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Renderizando Informe Biomecánico...", color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
-                    } else if (bmp != null) {
+                    } else if (renderedPages.isNotEmpty()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Informe PDF",
-                                contentScale = ContentScale.FillWidth,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            renderedPages.forEachIndexed { idx, bmp ->
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = "Informe PDF página ${idx + 1}",
+                                    contentScale = ContentScale.FillWidth,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     } else {
                         Text(
