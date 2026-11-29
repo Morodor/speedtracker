@@ -104,10 +104,10 @@ fun ProUpgradeDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            "Informes PDF diarios ilimitados (sin límite de 3/día)",
-                            "Modo Medición en Vivo habilitado con Coach de Voz y alerta de fatiga",
-                            "Nombre del Entrenador impreso en cada informe PDF oficial",
-                            "Informes limpios sin mención ni sello de versión gratuita"
+                            "Atletas ilimitados, historial completo y Comparar Evolución",
+                            "Informes PDF diarios ilimitados con tu nombre de Entrenador",
+                            "Modo Medición en Vivo con Coach de Voz y alerta de fatiga",
+                            "Secuencias Complex multi-movimiento y videos MP4 limpios sin sello"
                         ).forEach { benefit ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -141,15 +141,15 @@ fun ProUpgradeDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Plan Recomendado: USD 4.99 / mes  •  USD 34.99 / año",
+                            text = "Pago Único de Lanzamiento: USD 9.99",
                             color = Color(0xFF00FFCC),
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            fontSize = 13.sp
                         )
                         Text(
-                            text = "Disponible vía Google Play Store en la versión de producción",
+                            text = "Acceso de por vida • Sin mensualidades ni suscripciones",
                             color = Color(0xFF94A3B8),
-                            fontSize = 10.5.sp
+                            fontSize = 10.8.sp
                         )
                     }
                 }
