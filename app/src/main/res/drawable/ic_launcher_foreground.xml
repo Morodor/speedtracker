@@ -20,18 +20,24 @@
 
     <!-- Barra de Halterofilia / Eje Horizontal -->
     <path
-        android:strokeColor="#CFD8DC"
-        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
         android:strokeLineCap="round"
-        android:pathData="M 24,54 L 84,54" />
+        android:pathData="M 22,54 L 86,54" />
 
-    <!-- Topes / Discos de la Barra -->
+    <!-- Discos principales de color cian y discos exteriores blancos -->
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M 32,46 h 4 v 16 h -4 z" />
+        android:fillColor="#00FFCC"
+        android:pathData="M 32,42 h 4.5 v 24 h -4.5 z" />
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M 72,46 h 4 v 16 h -4 z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M 26,46 h 4 v 16 h -4 z" />
+    <path
+        android:fillColor="#00FFCC"
+        android:pathData="M 71.5,42 h 4.5 v 24 h -4.5 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 78,46 h 4 v 16 h -4 z" />
 
     <!-- Vector / Rayo de Aceleración Máxima -->
     <path

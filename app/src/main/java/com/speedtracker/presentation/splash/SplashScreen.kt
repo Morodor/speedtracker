@@ -96,13 +96,49 @@ fun SplashScreen(
                         style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
                     )
 
-                    // Barra horizontal
+                    // Barra horizontal blanca
                     drawLine(
-                        color = Color(0xFFCFD8DC),
-                        start = Offset(center.x - radius * 0.75f, center.y),
-                        end = Offset(center.x + radius * 0.75f, center.y),
-                        strokeWidth = 3.dp.toPx(),
+                        color = Color.White,
+                        start = Offset(center.x - radius * 0.78f, center.y),
+                        end = Offset(center.x + radius * 0.78f, center.y),
+                        strokeWidth = 3.2.dp.toPx(),
                         cap = StrokeCap.Round
+                    )
+
+                    // Discos principales de color cian (#00FFCC) a cada lado
+                    val innerPlateW = 5.5.dp.toPx()
+                    val innerPlateH = 30.dp.toPx()
+                    val outerPlateW = 4.5.dp.toPx()
+                    val outerPlateH = 20.dp.toPx()
+                    val innerOffset = radius * 0.44f
+                    val outerOffset = radius * 0.59f
+
+                    // Lado izquierdo: disco grande cian + disco pequeño blanco
+                    drawRoundRect(
+                        color = Color(0xFF00FFCC),
+                        topLeft = Offset(center.x - innerOffset - innerPlateW, center.y - innerPlateH / 2f),
+                        size = androidx.compose.ui.geometry.Size(innerPlateW, innerPlateH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(center.x - outerOffset - outerPlateW, center.y - outerPlateH / 2f),
+                        size = androidx.compose.ui.geometry.Size(outerPlateW, outerPlateH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                    )
+
+                    // Lado derecho: disco grande cian + disco pequeño blanco
+                    drawRoundRect(
+                        color = Color(0xFF00FFCC),
+                        topLeft = Offset(center.x + innerOffset, center.y - innerPlateH / 2f),
+                        size = androidx.compose.ui.geometry.Size(innerPlateW, innerPlateH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(center.x + outerOffset, center.y - outerPlateH / 2f),
+                        size = androidx.compose.ui.geometry.Size(outerPlateW, outerPlateH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
                     )
 
                     // Rayo / Vector central
