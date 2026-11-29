@@ -1132,6 +1132,9 @@ fun VideoAnalysisScreen(
                                     AndroidView(
                                         factory = { ctx ->
                                             VideoView(ctx).apply {
+                                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                                    setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
+                                                }
                                                 setVideoURI(Uri.parse(videoUriString))
                                                 setOnPreparedListener { mp ->
                                                     mediaPlayerRef = mp
@@ -1897,6 +1900,9 @@ fun VideoAnalysisScreen(
                                     AndroidView(
                                         factory = { ctx ->
                                             VideoView(ctx).apply {
+                                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                                    setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
+                                                }
                                                 setVideoURI(Uri.parse(videoUriString))
                                                 setOnPreparedListener { mp ->
                                                     mediaPlayerRef = mp
@@ -6000,6 +6006,9 @@ fun AnalysisResultVideoPreview(
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).apply {
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                    setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
+                                }
                                 setVideoURI(Uri.parse(videoUriString))
                                 setOnPreparedListener { mp ->
                                     previewPlayerRef = mp

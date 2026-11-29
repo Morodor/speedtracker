@@ -92,6 +92,7 @@ enum class VBTExerciseModel(
 
     // ── LEY DE HILL (Fuerza Tradicional) -> Métrica: Velocidad Media (VM) ──
     SQUAT("Sentadilla", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.30, "%1RM = -59.93 * VM + 128.2"),
+    FRONT_SQUAT("Sentadilla Anterior (Front Squat)", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.32, "%1RM = -61.50 * VM + 126.0"),
     BENCH_PRESS("Press Banca", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.15, "%1RM = -84.07 * VM + 115.6"),
     DEADLIFT("Peso Muerto", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.15, "%1RM = -56.34 * VM + 110.2"),
     HIP_THRUST("Hip Thrust / Militar", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.22, "%1RM = -62.50 * VM + 118.0");
@@ -148,6 +149,7 @@ enum class VBTExerciseModel(
             BLOCK_CLEAN_PULL -> (137.0 - (27.0 * peakVelocity)).coerceIn(35.0, 98.0)
 
             SQUAT -> ((-59.93 * meanVelocity) + 128.2).coerceIn(30.0, 95.0)
+            FRONT_SQUAT -> ((-61.50 * meanVelocity) + 126.0).coerceIn(30.0, 95.0)
             BENCH_PRESS -> ((-84.07 * meanVelocity) + 115.6).coerceIn(30.0, 95.0)
             DEADLIFT -> ((-56.34 * meanVelocity) + 110.2).coerceIn(30.0, 95.0)
             HIP_THRUST -> ((-62.50 * meanVelocity) + 118.0).coerceIn(30.0, 95.0)
