@@ -59,14 +59,23 @@ fun SpeedTrackerApp() {
             var activeOverlay by remember { mutableStateOf<String?>(null) } // "camera", "quick_camera", "camera_tutorial", "video_analysis", "user_select"
             var selectedVideoUri by remember { mutableStateOf<String?>(null) }
 
-            var showWelcomeDialog by remember {
-                mutableStateOf(!AppSubscriptionManager.hasCompletedWelcome(context))
+            var onboardingStage by remember {
+                mutableStateOf(if (!AppSubscriptionManager.hasCompletedWelcome(context)) "welcome" else null)
             }
             var coachNameInput by remember {
                 mutableStateOf(AppSubscriptionManager.getCoachName(context))
             }
-            var showTutorialAfterWelcome by remember { mutableStateOf(false) }
             var welcomeTutorialStep by remember { mutableStateOf(0) }
+
+            LaunchedEffect(onboardingStage) {
+                if (onboardingStage == "pending_tutorial") {
+                    kotlinx.coroutines.delay(140)
+                    welcomeTutorialStep = 0
+                    onboardingStage = "tutorial"
+                }
+            }
+
+            Box(modifier = Modifier.fillMaxSize()) {
 
             if (!isSplashFinished) {
                 SplashScreen(
@@ -246,7 +255,7 @@ fun SpeedTrackerApp() {
             }
 
             // Pop-up de bienvenida para el entrenador en el primer arranque
-            if (isSplashFinished && showWelcomeDialog) {
+            if (isSplashFinished && onboardingStage == "welcome") {
                 AlertDialog(
                     onDismissRequest = { /* Obligatorio o usar Omitir */ },
                     containerColor = Color(0xFF141B24),
@@ -301,9 +310,7 @@ fun SpeedTrackerApp() {
                             onClick = {
                                 AppSubscriptionManager.setCoachName(context, coachNameInput)
                                 AppSubscriptionManager.setWelcomeCompleted(context)
-                                showWelcomeDialog = false
-                                welcomeTutorialStep = 0
-                                showTutorialAfterWelcome = true
+                                onboardingStage = "pending_tutorial"
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF00FFCC),
@@ -316,8 +323,9 @@ fun SpeedTrackerApp() {
                     dismissButton = {
                         TextButton(
                             onClick = {
+                                AppSubscriptionManager.setCoachName(context, coachNameInput)
                                 AppSubscriptionManager.setWelcomeCompleted(context)
-                                showWelcomeDialog = false
+                                onboardingStage = null
                             }
                         ) {
                             Text("Omitir", color = Color(0xFF94A3B8))
@@ -326,13 +334,15 @@ fun SpeedTrackerApp() {
                 )
             }
 
-            if (isSplashFinished && showTutorialAfterWelcome) {
+            if (isSplashFinished && onboardingStage == "tutorial") {
                 TutorialGuideDialog(
                     step = welcomeTutorialStep,
                     onStepChange = { welcomeTutorialStep = it },
-                    onDismiss = { showTutorialAfterWelcome = false }
+                    onDismiss = { onboardingStage = null },
+                    initialTopic = "VBT"
                 )
             }
+            } // Fin Box
         }
     }
 }
