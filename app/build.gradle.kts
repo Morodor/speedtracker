@@ -11,8 +11,8 @@ android {
         applicationId = "com.speedtracker"
         minSdk = 24
         targetSdk = 34
-        versionCode = 67
-        versionName = "2.2.8"
+        versionCode = 68
+        versionName = "2.2.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -23,8 +23,30 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("../keystore/vbtlab_release.jks")
+            storePassword = System.getenv("VBTLAB_STORE_PASS") ?: "vbtlab2026release"
+            keyAlias = System.getenv("VBTLAB_KEY_ALIAS") ?: "vbtlab"
+            keyPassword = System.getenv("VBTLAB_KEY_PASS") ?: "vbtlab2026release"
+        }
+    }
+
+    flavorDimensions += "env"
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationId = "com.speedtracker"
+        }
+        create("playstore") {
+            dimension = "env"
+            applicationId = "com.vbtlab.app"
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

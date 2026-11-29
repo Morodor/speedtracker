@@ -3,20 +3,25 @@ package com.speedtracker
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.speedtracker.data.AppSubscriptionManager
 import com.speedtracker.data.UserRepository
 import com.speedtracker.presentation.athletes.AthletesScreen
 import com.speedtracker.presentation.camera.CameraScreen
@@ -27,6 +32,7 @@ import com.speedtracker.presentation.history.HistoryScreen
 import com.speedtracker.presentation.settings.SettingsScreen
 import com.speedtracker.presentation.splash.SplashScreen
 import com.speedtracker.presentation.splash.UserSelectionScreen
+import com.speedtracker.presentation.video.TutorialGuideDialog
 import com.speedtracker.presentation.video.VideoAnalysisScreen
 
 class MainActivity : ComponentActivity() {
@@ -52,6 +58,15 @@ fun SpeedTrackerApp() {
             var currentTab by remember { mutableStateOf("dashboard") } // "dashboard", "athletes", "history"
             var activeOverlay by remember { mutableStateOf<String?>(null) } // "camera", "quick_camera", "camera_tutorial", "video_analysis", "user_select"
             var selectedVideoUri by remember { mutableStateOf<String?>(null) }
+
+            var showWelcomeDialog by remember {
+                mutableStateOf(!AppSubscriptionManager.hasCompletedWelcome(context))
+            }
+            var coachNameInput by remember {
+                mutableStateOf(AppSubscriptionManager.getCoachName(context))
+            }
+            var showTutorialAfterWelcome by remember { mutableStateOf(false) }
+            var welcomeTutorialStep by remember { mutableStateOf(0) }
 
             if (!isSplashFinished) {
                 SplashScreen(
@@ -228,6 +243,95 @@ fun SpeedTrackerApp() {
                         }
                     }
                 }
+            }
+
+            // Pop-up de bienvenida para el entrenador en el primer arranque
+            if (isSplashFinished && showWelcomeDialog) {
+                AlertDialog(
+                    onDismissRequest = { /* Obligatorio o usar Omitir */ },
+                    containerColor = Color(0xFF141B24),
+                    shape = RoundedCornerShape(18.dp),
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = Color(0xFF00FFCC),
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Text(
+                                "¡Hola entrenador!",
+                                color = Color(0xFF00FFCC),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp
+                            )
+                        }
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                "¿Cómo te llamas? Guardaremos tu nombre para personalizar tus informes biomecánicos en VBTLab Pro.",
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.sp
+                            )
+                            OutlinedTextField(
+                                value = coachNameInput,
+                                onValueChange = { coachNameInput = it },
+                                label = { Text("Nombre del Entrenador") },
+                                placeholder = { Text("Ej. Prof. Carlos Ruiz") },
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    focusedBorderColor = Color(0xFF00FFCC),
+                                    unfocusedBorderColor = Color(0xFF334155),
+                                    focusedLabelColor = Color(0xFF00FFCC),
+                                    unfocusedLabelColor = Color(0xFF94A3B8)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                AppSubscriptionManager.setCoachName(context, coachNameInput)
+                                AppSubscriptionManager.setWelcomeCompleted(context)
+                                showWelcomeDialog = false
+                                welcomeTutorialStep = 0
+                                showTutorialAfterWelcome = true
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF00FFCC),
+                                contentColor = Color.Black
+                            )
+                        ) {
+                            Text("Ir al Tutorial", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                AppSubscriptionManager.setWelcomeCompleted(context)
+                                showWelcomeDialog = false
+                            }
+                        ) {
+                            Text("Omitir", color = Color(0xFF94A3B8))
+                        }
+                    }
+                )
+            }
+
+            if (isSplashFinished && showTutorialAfterWelcome) {
+                TutorialGuideDialog(
+                    step = welcomeTutorialStep,
+                    onStepChange = { welcomeTutorialStep = it },
+                    onDismiss = { showTutorialAfterWelcome = false }
+                )
             }
         }
     }

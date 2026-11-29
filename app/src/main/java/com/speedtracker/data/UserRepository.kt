@@ -71,6 +71,13 @@ class UserRepository(context: Context) {
                 powerWatts = 1884.0,
                 powerWattsPerKg = 24.5,
                 horizontalDeviationCm = 9.5,
+                concentricDurationMs = 3003L,
+                timeToPeakMs = 693L,
+                rfdNPerSec = 118,
+                peakForceN = 572.0,
+                workJoules = 781.0,
+                estimatedOneRM = 97.0,
+                pctOneRM = 51.0,
                 videoExportPath = demoVideoPath,
                 pdfReportPath = targetPdfFile.absolutePath,
                 timestamp = System.currentTimeMillis()

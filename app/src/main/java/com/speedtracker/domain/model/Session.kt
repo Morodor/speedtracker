@@ -19,6 +19,11 @@ data class Session(
     val concentricDurationMs: Long? = null,
     val timeToPeakMs: Long? = null,
     val rfdNPerSec: Int? = null,
+    val peakForceN: Double? = null,
+    val workJoules: Double? = null,
+    val estimatedOneRM: Double? = null,
+    val pctOneRM: Double? = null,
+    val complexSummary: String? = null,
     val pdfReportPath: String? = null,
     val videoExportPath: String? = null
 )

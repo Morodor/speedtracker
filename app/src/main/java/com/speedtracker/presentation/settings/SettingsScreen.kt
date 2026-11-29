@@ -21,10 +21,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.speedtracker.BuildConfig
 import com.speedtracker.core.update.AppReleaseInfo
 import com.speedtracker.core.update.AppUpdateManager
 import com.speedtracker.core.update.UpdateCheckResult
+import com.speedtracker.data.AppSubscriptionManager
 import com.speedtracker.presentation.components.AppUpdateDialog
+import com.speedtracker.presentation.components.ProUpgradeDialog
 import kotlinx.coroutines.launch
 
 private data class ScientificPaper(
@@ -51,6 +54,11 @@ fun SettingsScreen() {
 
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var availableRelease by remember { mutableStateOf<AppReleaseInfo?>(null) }
+
+    var coachName by remember { mutableStateOf(AppSubscriptionManager.getCoachName(context)) }
+    var isPro by remember { mutableStateOf(AppSubscriptionManager.isPro(context)) }
+    var showUpgradeDialog by remember { mutableStateOf(false) }
+    val remainingFreePdfs = remember(isPro) { AppSubscriptionManager.getRemainingFreePdfsToday(context) }
 
     val papers = remember {
         listOf(
@@ -136,6 +144,104 @@ fun SettingsScreen() {
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
+
+                        // Nombre del Entrenador
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "Nombre del Entrenador",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                "Visible en los informes PDF en VBTLab Pro",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 11.sp
+                            )
+                            OutlinedTextField(
+                                value = coachName,
+                                onValueChange = {
+                                    coachName = it
+                                    AppSubscriptionManager.setCoachName(context, it)
+                                },
+                                placeholder = { Text("Ej. Prof. Carlos Ruiz", color = Color(0xFF64748B)) },
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color(0xFF00FFCC),
+                                    unfocusedTextColor = Color.White,
+                                    focusedBorderColor = Color(0xFF00FFCC),
+                                    unfocusedBorderColor = Color(0xFF334155)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        Divider(color = Color(0xFF263140))
+
+                        // Plan de Suscripción
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    if (isPro) "Plan: VBTLab Pro ⚡" else "Plan: Versión Gratis",
+                                    color = if (isPro) Color(0xFF00FFCC) else Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    if (isPro) {
+                                        "PDFs ilimitados • Medición en vivo • Firma de entrenador"
+                                    } else {
+                                        "$remainingFreePdfs/${AppSubscriptionManager.FREE_DAILY_PDF_LIMIT} informes PDF disponibles hoy"
+                                    },
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            if (!isPro) {
+                                Button(
+                                    onClick = { showUpgradeDialog = true },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFFF9800),
+                                        contentColor = Color.Black
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Ser Pro", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                        }
+
+                        if (BuildConfig.DEBUG) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Simular VBTLab Pro (Solo Debug)",
+                                    color = Color(0xFFFBBF24),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Switch(
+                                    checked = isPro,
+                                    onCheckedChange = { enabled ->
+                                        isPro = enabled
+                                        AppSubscriptionManager.setPro(context, enabled)
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.Black,
+                                        checkedTrackColor = Color(0xFF00FFCC)
+                                    )
+                                )
+                            }
+                        }
+
+                        Divider(color = Color(0xFF263140))
 
                         // Diámetro del disco por defecto
                         Row(
@@ -430,6 +536,21 @@ fun SettingsScreen() {
         AppUpdateDialog(
             release = availableRelease!!,
             onDismiss = { availableRelease = null }
+        )
+    }
+
+    if (showUpgradeDialog) {
+        ProUpgradeDialog(
+            reasonTitle = "Desbloquea VBTLab Pro",
+            reasonSubtitle = "Obtén exportación ilimitada de informes PDF diarios, Medición en Vivo en tiempo real y tu nombre como Entrenador en cada reporte.",
+            onActivateProDemo = if (BuildConfig.DEBUG) {
+                {
+                    AppSubscriptionManager.setPro(context, true)
+                    isPro = true
+                    showUpgradeDialog = false
+                }
+            } else null,
+            onDismiss = { showUpgradeDialog = false }
         )
     }
 }

@@ -67,7 +67,9 @@ fun AthletesScreen(
     var expandedUserId by remember { mutableStateOf<String?>(null) }
     var videoSessionToPlay by remember { mutableStateOf<Session?>(null) }
     var pdfSessionToView by remember { mutableStateOf<Session?>(null) }
+    var summarySessionToView by remember { mutableStateOf<Session?>(null) }
     var generatedAthleteReportFile by remember { mutableStateOf<Pair<File, String>?>(null) }
+    var showAthletePdfLimitDialog by remember { mutableStateOf(false) }
 
     // Estado para la Evolución e Informe de un Mismo Atleta
     var athleteForProgression by remember { mutableStateOf<User?>(null) }
@@ -363,12 +365,17 @@ fun AthletesScreen(
 
                                     FilledTonalButton(
                                         onClick = {
+                                            if (!com.speedtracker.data.AppSubscriptionManager.canGeneratePdf(context)) {
+                                                showAthletePdfLimitDialog = true
+                                                return@FilledTonalButton
+                                            }
                                             val pdfFile = generateAthleteSummaryPdfReport(
                                                 context = context,
                                                 user = user,
                                                 userSessions = userSessions
                                             )
                                             if (pdfFile != null) {
+                                                com.speedtracker.data.AppSubscriptionManager.recordPdfGenerated(context)
                                                 generatedAthleteReportFile = pdfFile to "Informe de Evolución • ${user.name}"
                                             } else {
                                                 Toast.makeText(context, "Error al generar el informe del atleta", Toast.LENGTH_SHORT).show()
@@ -467,38 +474,45 @@ fun AthletesScreen(
                                                         )
                                                     }
 
-                                                    if (hasVideo || hasPdf) {
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        OutlinedButton(
+                                                            onClick = { summarySessionToView = session },
+                                                            modifier = Modifier.weight(1f).height(32.dp),
+                                                            contentPadding = PaddingValues(horizontal = 4.dp),
+                                                            border = BorderStroke(1.dp, Color(0xFF94A3B8)),
+                                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                                                         ) {
-                                                            if (hasVideo) {
-                                                                OutlinedButton(
-                                                                    onClick = { videoSessionToPlay = session },
-                                                                    modifier = Modifier.weight(1f).height(32.dp),
-                                                                    contentPadding = PaddingValues(horizontal = 6.dp),
-                                                                    border = BorderStroke(1.dp, Color(0xFF00FFCC)),
-                                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00FFCC))
-                                                                ) {
-                                                                    Icon(Icons.Default.PlayCircle, contentDescription = null, modifier = Modifier.size(14.dp))
-                                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                                    Text("Video", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                                }
+                                                            Icon(Icons.Default.QueryStats, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                            Spacer(modifier = Modifier.width(3.dp))
+                                                            Text("Datos", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                                        }
+                                                        if (hasVideo) {
+                                                            OutlinedButton(
+                                                                onClick = { videoSessionToPlay = session },
+                                                                modifier = Modifier.weight(1f).height(32.dp),
+                                                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                                                border = BorderStroke(1.dp, Color(0xFF00FFCC)),
+                                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00FFCC))
+                                                            ) {
+                                                                Icon(Icons.Default.PlayCircle, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                                Spacer(modifier = Modifier.width(3.dp))
+                                                                Text("Video", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                                             }
-                                                            if (hasPdf) {
-                                                                OutlinedButton(
-                                                                    onClick = {
-                                                                        pdfSessionToView = session
-                                                                    },
-                                                                    modifier = Modifier.weight(1f).height(32.dp),
-                                                                    contentPadding = PaddingValues(horizontal = 6.dp),
-                                                                    border = BorderStroke(1.dp, Color(0xFF00E5FF)),
-                                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF))
-                                                                ) {
-                                                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(14.dp))
-                                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                                    Text("Informe PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                                }
+                                                        }
+                                                        if (hasPdf) {
+                                                            OutlinedButton(
+                                                                onClick = { pdfSessionToView = session },
+                                                                modifier = Modifier.weight(1f).height(32.dp),
+                                                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                                                border = BorderStroke(1.dp, Color(0xFF00E5FF)),
+                                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF))
+                                                            ) {
+                                                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                                Spacer(modifier = Modifier.width(3.dp))
+                                                                Text("PDF", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                                             }
                                                         }
                                                     }
@@ -526,17 +540,22 @@ fun AthletesScreen(
                 initialUser = initialAthlete,
                 allSessions = allSessions,
                 onGeneratePdfReport = { targetUser, filteredSessions ->
-                    athleteReportTarget = targetUser to filteredSessions
-                    val pdfFile = generateAthleteSummaryPdfReport(
-                        context = context,
-                        user = targetUser,
-                        userSessions = filteredSessions,
-                        isDarkTheme = athleteReportIsDarkTheme
-                    )
-                    if (pdfFile != null) {
-                        generatedAthleteReportFile = pdfFile to "Informe de Evolución • ${targetUser.name}"
+                    if (!com.speedtracker.data.AppSubscriptionManager.canGeneratePdf(context)) {
+                        showAthletePdfLimitDialog = true
                     } else {
-                        Toast.makeText(context, "Error al generar el informe del atleta", Toast.LENGTH_SHORT).show()
+                        athleteReportTarget = targetUser to filteredSessions
+                        val pdfFile = generateAthleteSummaryPdfReport(
+                            context = context,
+                            user = targetUser,
+                            userSessions = filteredSessions,
+                            isDarkTheme = athleteReportIsDarkTheme
+                        )
+                        if (pdfFile != null) {
+                            com.speedtracker.data.AppSubscriptionManager.recordPdfGenerated(context)
+                            generatedAthleteReportFile = pdfFile to "Informe de Evolución • ${targetUser.name}"
+                        } else {
+                            Toast.makeText(context, "Error al generar el informe del atleta", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
                 onDismiss = { athleteForProgression = null }
@@ -596,6 +615,30 @@ fun AthletesScreen(
             } else {
                 pdfSessionToView = null
             }
+        }
+
+        if (showAthletePdfLimitDialog) {
+            com.speedtracker.presentation.components.ProUpgradeDialog(
+                reasonTitle = "Límite diario alcanzado (3/3 PDFs)",
+                reasonSubtitle = "La versión Gratis permite exportar hasta 3 informes PDF por día. Pásate a VBTLab Pro para exportaciones ilimitadas y tu nombre de Entrenador en los reportes.",
+                onActivateProDemo = if (com.speedtracker.BuildConfig.DEBUG) {
+                    {
+                        com.speedtracker.data.AppSubscriptionManager.setPro(context, true)
+                        showAthletePdfLimitDialog = false
+                    }
+                } else null,
+                onDismiss = { showAthletePdfLimitDialog = false }
+            )
+        }
+
+        summarySessionToView?.let { session ->
+            val athlete = users.find { it.id == session.userId }
+            com.speedtracker.presentation.components.SavedSessionSummaryDialog(
+                session = session,
+                athleteName = athlete?.name ?: "Atleta",
+                athleteWeightKg = athlete?.bodyWeightKg ?: 75.0,
+                onDismiss = { summarySessionToView = null }
+            )
         }
 
         // Diálogo Crear Atleta
@@ -1641,12 +1684,36 @@ fun generateAthleteSummaryPdfReport(
         canvas.drawText(headerTitle, 44f, 46f, titlePaint)
 
         val nowStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
+        val isProUser = com.speedtracker.data.AppSubscriptionManager.isPro(context)
+        val coachName = com.speedtracker.data.AppSubscriptionManager.getCoachName(context)
         val athleteSummaryLine = "Deportista: ${user.name}   |   Peso Corporal: ${String.format(Locale.US, "%.1f", user.bodyWeightKg)} kg   |   Mediciones: ${userSessions.size}"
         while (whiteBoldPaint.textSize > 9.5f && whiteBoldPaint.measureText(athleteSummaryLine) > maxHeaderTextWidth) {
             whiteBoldPaint.textSize -= 0.5f
         }
         canvas.drawText(athleteSummaryLine, 44f, 66f, whiteBoldPaint)
-        canvas.drawText("Fecha de emisión del informe: $nowStr", 44f, 83f, grayTextPaint)
+        val metaLine = buildString {
+            append("Fecha de emisión: $nowStr")
+            if (isProUser && coachName.isNotBlank()) {
+                append("   |   Entrenador: $coachName")
+            } else if (!isProUser) {
+                append("   |   VBTLab (Versión Gratis)")
+            }
+        }
+        canvas.drawText(metaLine, 44f, 83f, grayTextPaint)
+
+        if (!isProUser) {
+            canvas.save()
+            canvas.rotate(-32f, pageWidth / 2f, pageHeight / 2f)
+            val wmPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor(primaryTextColor)
+                alpha = 18
+                textSize = 34f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("VBTLab • VERSIÓN GRATIS", pageWidth / 2f, pageHeight / 2f, wmPaint)
+            canvas.restore()
+        }
 
         // 2. Mejores Marcas Personales (PB)
         val sortedDesc = userSessions.sortedByDescending { it.timestamp }

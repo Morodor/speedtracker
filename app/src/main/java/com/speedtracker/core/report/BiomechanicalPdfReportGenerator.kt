@@ -130,7 +130,9 @@ object BiomechanicalPdfReportGenerator {
         repsList: List<RepResult> = emptyList(),
         exerciseSequenceNames: List<String> = emptyList(),
         exerciseMvt: Double? = null,
-        isDarkTheme: Boolean = true
+        isDarkTheme: Boolean = true,
+        coachName: String = "",
+        isPro: Boolean = false
     ): File = withContext(Dispatchers.IO) {
         val pdfDocument = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // A4 estándar
@@ -231,13 +233,28 @@ object BiomechanicalPdfReportGenerator {
         }
         canvas.drawText(headerSub, 36f, 65f, textPaint)
 
-        // Fecha de emisión a la derecha
+        // Fecha de emisión (y Entrenador en versión Pro) a la derecha
         val sdf = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
         val dateString = sdf.format(Date())
-        textPaint.color = Color.parseColor("#94A3B8")
-        textPaint.textSize = 8.5f
-        val dateWidth = textPaint.measureText(dateString)
-        canvas.drawText(dateString, 559f - dateWidth, 55f, textPaint)
+        if (isPro && coachName.isNotBlank()) {
+            textPaint.color = Color.parseColor("#00FFCC")
+            textPaint.textSize = 8.5f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            val coachLabel = "Entrenador: $coachName"
+            val coachW = textPaint.measureText(coachLabel)
+            canvas.drawText(coachLabel, 559f - coachW, 43f, textPaint)
+
+            textPaint.color = Color.parseColor("#94A3B8")
+            textPaint.textSize = 8.5f
+            textPaint.typeface = Typeface.DEFAULT
+            val dateWidth = textPaint.measureText(dateString)
+            canvas.drawText(dateString, 559f - dateWidth, 60f, textPaint)
+        } else {
+            textPaint.color = Color.parseColor("#94A3B8")
+            textPaint.textSize = 8.5f
+            val dateWidth = textPaint.measureText(dateString)
+            canvas.drawText(dateString, 559f - dateWidth, 55f, textPaint)
+        }
 
         // 3. Ficha de Datos del Atleta y Levantamiento
         paint.color = athleteCardBgColor
@@ -863,12 +880,31 @@ object BiomechanicalPdfReportGenerator {
         textPaint.typeface = Typeface.DEFAULT
         drawWrappedParagraph(canvas, eval.loadRecommendation, marginX + 8f, recBoxTop + 23f, contentW - 18f, 10f, textPaint)
 
-        // 8. Pie de Página
+        // 8. Sello de agua sutil en Versión Gratis y Pie de Página
+        if (!isPro) {
+            canvas.save()
+            canvas.rotate(-32f, 297f, 421f)
+            val wmPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isDarkTheme) Color.WHITE else Color.parseColor("#0F172A")
+                alpha = 20
+                textSize = 34f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("VBTLab • VERSIÓN GRATIS", 297f, 421f, wmPaint)
+            canvas.restore()
+        }
+
         val totalPages = if (isMultiRepOrComplex) 2 else 1
         textPaint.color = labelTextColor
         textPaint.textSize = 7.5f
         textPaint.typeface = Typeface.DEFAULT
-        canvas.drawText("VBTLab • Velocidad de Barra • Validación Científica (González-Badillo / Sánchez-Medina)", 24f, 826f, textPaint)
+        val footerText = if (isPro) {
+            "VBTLab • Velocidad de Barra • Validación Científica (González-Badillo / Sánchez-Medina)"
+        } else {
+            "Generado con VBTLab (Versión Gratis) • Validación Científica (González-Badillo / Sánchez-Medina)"
+        }
+        canvas.drawText(footerText, 24f, 826f, textPaint)
         val copyRight = "Pág 1 de $totalPages"
         val crW = textPaint.measureText(copyRight)
         canvas.drawText(copyRight, 571f - crW, 826f, textPaint)
@@ -1028,10 +1064,29 @@ object BiomechanicalPdfReportGenerator {
                 cardY += cardH + cardGap
             }
 
+            if (!isPro) {
+                c2.save()
+                c2.rotate(-32f, 297f, 421f)
+                val wmPaint2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (isDarkTheme) Color.WHITE else Color.parseColor("#0F172A")
+                    alpha = 20
+                    textSize = 34f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                c2.drawText("VBTLab • VERSIÓN GRATIS", 297f, 421f, wmPaint2)
+                c2.restore()
+            }
+
             textPaint.color = labelTextColor
             textPaint.textSize = 7.5f
             textPaint.typeface = Typeface.DEFAULT
-            c2.drawText("VBTLab • Comparativa por movimiento del Complex (útil para comparar entre series)", 24f, 826f, textPaint)
+            val footerP2 = if (isPro) {
+                "VBTLab • Comparativa por movimiento del Complex (útil para comparar entre series)"
+            } else {
+                "Generado con VBTLab (Versión Gratis) • Comparativa por movimiento del Complex"
+            }
+            c2.drawText(footerP2, 24f, 826f, textPaint)
             val p2Str = "Pág 2 de 2"
             val p2W = textPaint.measureText(p2Str)
             c2.drawText(p2Str, 571f - p2W, 826f, textPaint)

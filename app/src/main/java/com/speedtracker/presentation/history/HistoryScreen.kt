@@ -54,6 +54,7 @@ fun HistoryScreen(
     var selectedAthleteFilterId by remember { mutableStateOf("ALL_ATHLETES") } // Por defecto: Todos los deportistas
     var videoSessionToPlay by remember { mutableStateOf<Session?>(null) }
     var pdfSessionToView by remember { mutableStateOf<Session?>(null) }
+    var summarySessionToView by remember { mutableStateOf<Session?>(null) }
 
     val athleteFilteredSessions = remember(sessions, selectedAthleteFilterId) {
         if (selectedAthleteFilterId == "ALL_ATHLETES") {
@@ -463,40 +464,47 @@ fun HistoryScreen(
                                 )
                             }
 
-                            if (hasVideo || hasPdf) {
-                                Divider(color = Color(0xFF333333), thickness = 1.dp)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                            Divider(color = Color(0xFF333333), thickness = 1.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedButton(
+                                    onClick = { summarySessionToView = session },
+                                    modifier = Modifier.weight(1f).height(32.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF94A3B8)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                                 ) {
-                                    if (hasVideo) {
-                                        OutlinedButton(
-                                            onClick = { videoSessionToPlay = session },
-                                            modifier = Modifier.weight(1f).height(32.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                            border = BorderStroke(1.dp, Color(0xFF00FFCC)),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00FFCC))
-                                        ) {
-                                            Icon(Icons.Default.PlayCircle, contentDescription = "Ver Video", modifier = Modifier.size(15.dp))
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text("Ver Video", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                        }
+                                    Icon(Icons.Default.QueryStats, contentDescription = "Ver Datos", modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Datos", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                if (hasVideo) {
+                                    OutlinedButton(
+                                        onClick = { videoSessionToPlay = session },
+                                        modifier = Modifier.weight(1f).height(32.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF00FFCC)),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00FFCC))
+                                    ) {
+                                        Icon(Icons.Default.PlayCircle, contentDescription = "Ver Video", modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Video", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
-                                    if (hasPdf) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                pdfSessionToView = session
-                                            },
-                                            modifier = Modifier.weight(1f).height(32.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                            border = BorderStroke(1.dp, Color(0xFF00E5FF)),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF))
-                                        ) {
-                                            Icon(Icons.Default.PictureAsPdf, contentDescription = "Ver Informe PDF", modifier = Modifier.size(15.dp))
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text("Informe PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                        }
+                                }
+                                if (hasPdf) {
+                                    OutlinedButton(
+                                        onClick = { pdfSessionToView = session },
+                                        modifier = Modifier.weight(1f).height(32.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF00E5FF)),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF))
+                                    ) {
+                                        Icon(Icons.Default.PictureAsPdf, contentDescription = "Ver Informe PDF", modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("PDF", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                 }
                             }
@@ -535,6 +543,16 @@ fun HistoryScreen(
         } else {
             pdfSessionToView = null
         }
+    }
+
+    summarySessionToView?.let { session ->
+        val athlete = usersMap[session.userId]
+        com.speedtracker.presentation.components.SavedSessionSummaryDialog(
+            session = session,
+            athleteName = athlete?.name ?: "Atleta",
+            athleteWeightKg = athlete?.bodyWeightKg ?: 75.0,
+            onDismiss = { summarySessionToView = null }
+        )
     }
 }
 

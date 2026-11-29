@@ -24,3 +24,5 @@ backups/
 compile_errors*.txt
 build_output.txt
 error_log.txt
+
+keystore/

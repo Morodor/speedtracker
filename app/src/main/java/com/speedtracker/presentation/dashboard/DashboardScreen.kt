@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -296,6 +297,9 @@ fun DashboardScreen(
             }
 
             // FILA INFERIOR: [3] Medición Rápida (Velocidad en Vivo) | [4] Tutorial VBT
+            val isProUser = com.speedtracker.data.AppSubscriptionManager.isPro(context)
+            var showLiveProDialog by remember { mutableStateOf(false) }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -304,17 +308,42 @@ fun DashboardScreen(
             ) {
                 HomeActionGridCard(
                     title = "Medición Rápida\n(Velocidad en Vivo)",
-                    subtitle = "Medir velocidad de barra al vuelo sin registro",
-                    tagText = "TIEMPO REAL ⚡",
+                    subtitle = if (isProUser) {
+                        "Medir velocidad de barra al vuelo sin registro"
+                    } else {
+                        "Disponible en VBTLab Pro • Velocidad en tiempo real"
+                    },
+                    tagText = if (isProUser) "TIEMPO REAL ⚡" else "PRO 🔒",
                     backgroundImageResId = R.drawable.bg_home_live,
-                    icon = Icons.Default.Bolt,
+                    icon = if (isProUser) Icons.Default.Bolt else Icons.Default.Lock,
                     accentColor = Color(0xFFFF9800),
                     containerColor = Color(0xFF20180B),
-                    onClick = onNavigateToQuickCamera,
+                    onClick = {
+                        if (com.speedtracker.data.AppSubscriptionManager.isPro(context)) {
+                            onNavigateToQuickCamera()
+                        } else {
+                            showLiveProDialog = true
+                        }
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                 )
+
+                if (showLiveProDialog) {
+                    com.speedtracker.presentation.components.ProUpgradeDialog(
+                        reasonTitle = "Medición en Vivo (VBTLab Pro)",
+                        reasonSubtitle = "El modo de medición en vivo en tiempo real requiere VBTLab Pro. En la versión Gratis puedes importar videos de galería y grabar con tu cámara.",
+                        onActivateProDemo = if (com.speedtracker.BuildConfig.DEBUG) {
+                            {
+                                com.speedtracker.data.AppSubscriptionManager.setPro(context, true)
+                                showLiveProDialog = false
+                                onNavigateToQuickCamera()
+                            }
+                        } else null,
+                        onDismiss = { showLiveProDialog = false }
+                    )
+                }
 
                 HomeActionGridCard(
                     title = "Tutorial VBT",

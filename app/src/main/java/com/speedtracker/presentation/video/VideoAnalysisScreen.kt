@@ -724,6 +724,7 @@ fun VideoAnalysisScreen(
     var barbellLoadKg by remember { mutableStateOf("70") }
     var trackingPointsResult by remember { mutableStateOf<List<VideoFrameTrackingPoint>>(emptyList()) }
     var isGeneratingPdf by remember { mutableStateOf(false) }
+    var showPdfLimitDialog by remember { mutableStateOf(false) }
     var generatedPdfPath by remember { mutableStateOf<String?>(null) }
     var showPdfPreviewDialog by remember { mutableStateOf(false) }
     var videoReportIsDarkTheme by remember { mutableStateOf(true) }
@@ -4137,7 +4138,9 @@ fun VideoAnalysisScreen(
                                                             repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
                                                             exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList(),
                                                             exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null,
-                                                            isDarkTheme = videoReportIsDarkTheme
+                                                            isDarkTheme = videoReportIsDarkTheme,
+                                                            coachName = com.speedtracker.data.AppSubscriptionManager.getCoachName(context),
+                                                            isPro = com.speedtracker.data.AppSubscriptionManager.isPro(context)
                                                         )
                                                         generatedPdfPath = repFile.absolutePath
                                                         repFile.absolutePath
@@ -4192,7 +4195,12 @@ fun VideoAnalysisScreen(
                                                         }
                                                     }
 
-                                                    // 3. Guardar Sesión completa con Informe PDF y Video en el perfil del atleta
+                                                    // 3. Guardar Sesión completa (datos de pantalla, Informe PDF y Video) en el perfil del atleta
+                                                    val complexSumText = if (currentMode == "VBT" && selectedExerciseSequence.size > 1) {
+                                                        complexAdvices.mapIndexed { idx, adv ->
+                                                            "${idx + 1}. ${adv.movementName}: VP ${String.format(Locale.US, "%.2f", adv.peakVelocity)} | MV ${String.format(Locale.US, "%.2f", adv.meanVelocity)} m/s"
+                                                        }.joinToString("\n")
+                                                    } else null
                                                     userRepository.saveSession(
                                                         Session(
                                                             id = UUID.randomUUID().toString(),
@@ -4209,6 +4217,11 @@ fun VideoAnalysisScreen(
                                                             concentricDurationMs = if (currentMode == "VBT") concentricDurationMs else null,
                                                             timeToPeakMs = if (currentMode == "VBT") timeToPeakMs else null,
                                                             rfdNPerSec = if (currentMode == "VBT") rfdNPerSec else null,
+                                                            peakForceN = if (currentMode == "VBT") peakForceN else null,
+                                                            workJoules = if (currentMode == "VBT") workJoules else null,
+                                                            estimatedOneRM = if (currentMode == "VBT") estimatedOneRM else null,
+                                                            pctOneRM = if (currentMode == "VBT") pctOneRM else null,
+                                                            complexSummary = complexSumText,
                                                             pdfReportPath = reportPath,
                                                             videoExportPath = savedVideoPath
                                                         )
@@ -4239,9 +4252,15 @@ fun VideoAnalysisScreen(
                                 // Botón: Generar Informe PDF con Keyframes y Diagnóstico
                                 Button(
                                     onClick = {
+                                        if (!com.speedtracker.data.AppSubscriptionManager.canGeneratePdf(context)) {
+                                            showPdfLimitDialog = true
+                                            return@Button
+                                        }
                                         coroutineScope.launch {
                                             isGeneratingPdf = true
                                             try {
+                                                val isProUser = com.speedtracker.data.AppSubscriptionManager.isPro(context)
+                                                val coach = com.speedtracker.data.AppSubscriptionManager.getCoachName(context)
                                                 val reportFile = BiomechanicalPdfReportGenerator.generateReport(
                                                     context = context,
                                                     videoUri = Uri.parse(videoUriString),
@@ -4269,8 +4288,11 @@ fun VideoAnalysisScreen(
                                                     repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
                                                     exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList(),
                                                     exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null,
-                                                    isDarkTheme = videoReportIsDarkTheme
+                                                    isDarkTheme = videoReportIsDarkTheme,
+                                                    coachName = coach,
+                                                    isPro = isProUser
                                                 )
+                                                com.speedtracker.data.AppSubscriptionManager.recordPdfGenerated(context)
                                                 regeneratePdfWithTheme = { newDark ->
                                                     videoReportIsDarkTheme = newDark
                                                     coroutineScope.launch {
@@ -4302,7 +4324,9 @@ fun VideoAnalysisScreen(
                                                                 repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
                                                                 exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList(),
                                                                 exerciseMvt = if (currentMode == "VBT") selectedExerciseModel.mvt else null,
-                                                                isDarkTheme = newDark
+                                                                isDarkTheme = newDark,
+                                                                coachName = coach,
+                                                                isPro = isProUser
                                                             )
                                                             generatedPdfPath = updated.absolutePath
                                                         } catch (_: Exception) {}
@@ -4360,6 +4384,20 @@ fun VideoAnalysisScreen(
                                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color(0xFF00FFCC))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Compartir Video + Informe", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+
+                                if (showPdfLimitDialog) {
+                                    com.speedtracker.presentation.components.ProUpgradeDialog(
+                                        reasonTitle = "Límite diario alcanzado (3/3 PDFs)",
+                                        reasonSubtitle = "La versión Gratis permite exportar hasta 3 informes PDF por día. Con VBTLab Pro tienes exportaciones ilimitadas, firma de Entrenador y Medición en Vivo.",
+                                        onActivateProDemo = if (com.speedtracker.BuildConfig.DEBUG) {
+                                            {
+                                                com.speedtracker.data.AppSubscriptionManager.setPro(context, true)
+                                                showPdfLimitDialog = false
+                                            }
+                                        } else null,
+                                        onDismiss = { showPdfLimitDialog = false }
+                                    )
                                 }
 
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -4486,7 +4524,12 @@ fun VideoAnalysisScreen(
                                                 )
                                                 generatedVideoPath = finalVideoFile.absolutePath
 
-                                                // 3. Guardar Sesión persistente en el perfil del atleta
+                                                // 3. Guardar Sesión persistente (pantalla completa + PDF + video) en el perfil del atleta
+                                                val complexSumText2 = if (currentMode == "VBT" && selectedExerciseSequence.size > 1) {
+                                                    complexAdvices.mapIndexed { idx, adv ->
+                                                        "${idx + 1}. ${adv.movementName}: VP ${String.format(Locale.US, "%.2f", adv.peakVelocity)} | MV ${String.format(Locale.US, "%.2f", adv.meanVelocity)} m/s"
+                                                    }.joinToString("\n")
+                                                } else null
                                                 userRepository.saveSession(
                                                     Session(
                                                         id = UUID.randomUUID().toString(),
@@ -4503,6 +4546,11 @@ fun VideoAnalysisScreen(
                                                         concentricDurationMs = if (currentMode == "VBT") concentricDurationMs else null,
                                                         timeToPeakMs = if (currentMode == "VBT") timeToPeakMs else null,
                                                         rfdNPerSec = if (currentMode == "VBT") rfdNPerSec else null,
+                                                        peakForceN = if (currentMode == "VBT") peakForceN else null,
+                                                        workJoules = if (currentMode == "VBT") workJoules else null,
+                                                        estimatedOneRM = if (currentMode == "VBT") selectedExerciseModel.estimateOneRM(loadKg, peakVelocity, meanVelocity) else null,
+                                                        pctOneRM = if (currentMode == "VBT") selectedExerciseModel.calculatePercentOneRM(peakVelocity, meanVelocity) else null,
+                                                        complexSummary = complexSumText2,
                                                         pdfReportPath = reportPath,
                                                         videoExportPath = finalVideoFile.absolutePath
                                                     )
