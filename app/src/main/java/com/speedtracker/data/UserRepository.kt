@@ -171,7 +171,7 @@ class UserRepository(context: Context) {
 
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Speed Tracker - Historial Biomecanico")
+            putExtra(Intent.EXTRA_SUBJECT, "OlyVBTLab - Historial Biomecanico")
             putExtra(Intent.EXTRA_TEXT, sb.toString())
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }

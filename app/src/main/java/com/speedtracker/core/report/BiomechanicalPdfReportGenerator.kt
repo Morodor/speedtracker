@@ -210,7 +210,7 @@ object BiomechanicalPdfReportGenerator {
         textPaint.color = Color.parseColor("#00FFCC")
         textPaint.textSize = 14f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("⚡ SPEED TRACKER • LABORATORIO BIOMECÁNICO", 36f, 46f, textPaint)
+        canvas.drawText("⚡ OLYVBTLAB • BIOMECÁNICA & VELOCIDAD DE BARRA", 36f, 46f, textPaint)
 
         // Subtítulo
         textPaint.color = Color.WHITE
@@ -860,7 +860,7 @@ object BiomechanicalPdfReportGenerator {
         textPaint.color = labelTextColor
         textPaint.textSize = 7.5f
         textPaint.typeface = Typeface.DEFAULT
-        canvas.drawText("Speed Tracker • Laboratorio VBT & Cinemática • Validación Científica (González-Badillo / Sánchez-Medina)", 24f, 826f, textPaint)
+        canvas.drawText("OlyVBTLab • Biomecánica y Velocidad de Barra • Validación Científica (González-Badillo / Sánchez-Medina)", 24f, 826f, textPaint)
         val copyRight = "Pág 1 de $totalPages"
         val crW = textPaint.measureText(copyRight)
         canvas.drawText(copyRight, 571f - crW, 826f, textPaint)
@@ -1023,7 +1023,7 @@ object BiomechanicalPdfReportGenerator {
             textPaint.color = labelTextColor
             textPaint.textSize = 7.5f
             textPaint.typeface = Typeface.DEFAULT
-            c2.drawText("Speed Tracker • Comparativa por movimiento del Complex (útil para comparar entre series)", 24f, 826f, textPaint)
+            c2.drawText("OlyVBTLab • Comparativa por movimiento del Complex (útil para comparar entre series)", 24f, 826f, textPaint)
             val p2Str = "Pág 2 de 2"
             val p2W = textPaint.measureText(p2Str)
             c2.drawText(p2Str, 571f - p2W, 826f, textPaint)
@@ -1333,8 +1333,8 @@ object BiomechanicalPdfReportGenerator {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Informe Biomecánico Speed Tracker - ${pdfFile.nameWithoutExtension}")
-            putExtra(Intent.EXTRA_TEXT, "Adjunto informe biomecánico detallado generado por Speed Tracker.")
+            putExtra(Intent.EXTRA_SUBJECT, "Informe Biomecánico OlyVBTLab - ${pdfFile.nameWithoutExtension}")
+            putExtra(Intent.EXTRA_TEXT, "Adjunto informe biomecánico detallado generado por OlyVBTLab (Biomecánica y Velocidad de Barra).")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }

@@ -128,14 +128,23 @@ fun SplashScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Título Principal
+            // Título Principal (OLY [blanco bold] + VBT [cian] + LAB [blanco ligero])
             Text(
-                text = "SPEED TRACKER",
+                text = androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Color.White, fontWeight = FontWeight.Black))
+                    append("OLY")
+                    pop()
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF00FFCC), fontWeight = FontWeight.Black))
+                    append("VBT")
+                    pop()
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Color.White, fontWeight = FontWeight.Light))
+                    append("LAB")
+                    pop()
+                },
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    letterSpacing = 4.sp,
-                    fontWeight = FontWeight.Black
+                    letterSpacing = 3.sp,
+                    fontSize = 30.sp
                 ),
-                color = Color.White,
                 textAlign = TextAlign.Center
             )
 
@@ -143,9 +152,9 @@ fun SplashScreen(
 
             // Subtítulo
             Text(
-                text = "LABORATORIO DE BIOMECÁNICA & VBT",
+                text = "BIOMECÁNICA & VELOCIDAD DE BARRA",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    letterSpacing = 2.sp,
+                    letterSpacing = 1.6.sp,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = Color(0xFF00FFCC),

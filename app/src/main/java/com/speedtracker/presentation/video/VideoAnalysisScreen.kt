@@ -4509,7 +4509,7 @@ fun VideoAnalysisScreen(
                                                 )
 
                                                 val summary = buildString {
-                                                    append("⚡ Speed Tracker - Informe Biomecánico de Video\n")
+                                                    append("⚡ OlyVBTLab - Informe Biomecánico de Video\n")
                                                     append("Atleta: ${targetUser.name}\n")
                                                     append("Ejercicio: $exerciseName\n")
                                                     append("Carga en Barra: ${loadKg.toInt()} kg\n")
@@ -4523,7 +4523,7 @@ fun VideoAnalysisScreen(
                                                 shareVideoWithReport(context, Uri.fromFile(finalVideoFile), summary)
                                             } catch (e: Exception) {
                                                 e.printStackTrace()
-                                                shareVideoWithReport(context, Uri.parse(videoUriString), "Speed Tracker VBT")
+                                                shareVideoWithReport(context, Uri.parse(videoUriString), "OlyVBTLab VBT")
                                             } finally {
                                                 isExportingVideo = false
                                             }
@@ -6991,12 +6991,12 @@ suspend fun saveAnalyzedFrameToGallery(
             canvas.drawCircle(currentPoint.x, currentPoint.y, (radius * 0.28f).coerceAtLeast(10f), ringPaint)
         }
 
-        val fileName = "SpeedTracker_Frame_${System.currentTimeMillis()}.jpg"
+        val fileName = "OlyVBTLab_Frame_${System.currentTimeMillis()}.jpg"
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             val values = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fileName)
                 put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_PICTURES}/SpeedTracker")
+                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_PICTURES}/OlyVBTLab")
             }
             val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: return@withContext false
@@ -7004,7 +7004,7 @@ suspend fun saveAnalyzedFrameToGallery(
                 outBmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, out)
             } ?: return@withContext false
         } else {
-            val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES), "SpeedTracker")
+            val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES), "OlyVBTLab")
             if (!dir.exists()) dir.mkdirs()
             val file = File(dir, fileName)
             java.io.FileOutputStream(file).use { out ->

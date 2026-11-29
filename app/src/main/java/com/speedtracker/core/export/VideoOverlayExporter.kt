@@ -660,7 +660,7 @@ object VideoOverlayExporter {
                 var rowY = hudMarginY + 38f * density
                 val modeTag = if (mode == "VBT") "VBT • $exerciseName" else "SALTO • $exerciseName"
                 drawLeftAndRightRow(
-                    leftText = "⚡ SPEED TRACKER PRO",
+                    leftText = "⚡ OLYVBTLAB PRO",
                     leftPaint = titlePaint,
                     leftBaseSize = 26f * density,
                     rightText = modeTag,

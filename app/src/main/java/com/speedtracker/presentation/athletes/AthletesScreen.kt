@@ -1634,7 +1634,7 @@ fun generateAthleteSummaryPdfReport(
         canvas.drawRoundRect(headerRect, 12f, 12f, borderCyanPaint)
 
         val maxHeaderTextWidth = (pageWidth - 28f) - 44f - 16f
-        val headerTitle = "SPEED TRACKER VBT • INFORME DE EVOLUCIÓN DEL ATLETA"
+        val headerTitle = "OLYVBTLAB • INFORME DE EVOLUCIÓN DEL ATLETA"
         while (titlePaint.textSize > 10f && titlePaint.measureText(headerTitle) > maxHeaderTextWidth) {
             titlePaint.textSize -= 0.5f
         }
