@@ -32,6 +32,7 @@ object BiomechanicalPdfReportGenerator {
         repsList: List<RepResult> = emptyList(),
         exerciseSequenceNames: List<String> = emptyList()
     ): List<ComplexMovementAdvice> {
+        if (exerciseSequenceNames.size <= 1) return emptyList()
         val baseReps = if (repsList.size > 1) {
             repsList
         } else {
@@ -139,23 +140,28 @@ object BiomechanicalPdfReportGenerator {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Resolver lista final de repeticiones o fases de complex
-        val baseReps: List<RepResult> = if (repsList.size > 1) {
+        // Resolver lista final de fases ÚNICAMENTE cuando es un Complex (> 1 ejercicio)
+        val isComplex = exerciseSequenceNames.size > 1
+        val baseReps: List<RepResult> = if (!isComplex) {
+            emptyList()
+        } else if (repsList.size > 1) {
             repsList
         } else {
             val detected = detectRepsFromTrackingPoints(trackingPoints)
             if (detected.size > 1) detected else repsList
         }
 
-        val finalReps: List<RepResult> = if (exerciseSequenceNames.size > 1 && baseReps.size < exerciseSequenceNames.size && trackingPoints.size >= exerciseSequenceNames.size * 2) {
+        val finalReps: List<RepResult> = if (isComplex && baseReps.size < exerciseSequenceNames.size) {
             // Segmentar puntos de tracking en las N fases del complex registrado por el usuario
             val nPhases = exerciseSequenceNames.size
             val chunkSize = (trackingPoints.size / nPhases).coerceAtLeast(1)
             val segmented = mutableListOf<RepResult>()
             for (pIdx in 0 until nPhases) {
-                val startIdx = pIdx * chunkSize
-                val endIdx = if (pIdx == nPhases - 1) trackingPoints.size else ((pIdx + 1) * chunkSize).coerceAtMost(trackingPoints.size)
-                val slice = trackingPoints.subList(startIdx, endIdx)
+                val slice = if (trackingPoints.size >= nPhases) {
+                    val startIdx = pIdx * chunkSize
+                    val endIdx = if (pIdx == nPhases - 1) trackingPoints.size else ((pIdx + 1) * chunkSize).coerceAtMost(trackingPoints.size)
+                    trackingPoints.subList(startIdx, endIdx)
+                } else emptyList()
                 val pPeak = slice.maxOfOrNull { it.velocityMps }?.takeIf { it > 0.1 } ?: (peakVelocity * (1.0 - pIdx * 0.04))
                 val pMean = slice.filter { it.velocityMps > 0.15 }.map { it.velocityMps }.average().takeIf { !it.isNaN() } ?: (pPeak * 0.72)
                 segmented.add(
@@ -174,12 +180,14 @@ object BiomechanicalPdfReportGenerator {
                 val loss = if (bestP > 0) ((bestP - r.peakVelocity) / bestP * 100.0).coerceAtLeast(0.0) else 0.0
                 r.copy(velocityLossPercent = loss)
             }
-        } else {
+        } else if (isComplex) {
             baseReps
+        } else {
+            emptyList()
         }
 
-        val isMultiRepOrComplex = finalReps.size > 1 || exerciseSequenceNames.size > 1
-        val maxVelocityLoss = if (finalReps.size > 1) {
+        val isMultiRepOrComplex = isComplex
+        val maxVelocityLoss = if (isComplex && finalReps.size > 1) {
             val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
             val lastPeak = finalReps.last().peakVelocity
             if (bestPeak > 0) ((bestPeak - lastPeak) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0

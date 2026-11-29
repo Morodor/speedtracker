@@ -7,6 +7,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.speedtracker.domain.model.Session
 import com.speedtracker.domain.model.User
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -21,8 +22,8 @@ class UserRepository(context: Context) {
     }
 
     private fun ensureDefaultLuXiaojunExample(context: Context) {
-        if (prefs.getBoolean("seeded_lu_xiaojun_snatch_v2", false)) return
-        prefs.edit().putBoolean("seeded_lu_xiaojun_snatch_v2", true).apply()
+        if (prefs.getBoolean("seeded_lu_xiaojun_snatch_v3", false)) return
+        prefs.edit().putBoolean("seeded_lu_xiaojun_snatch_v3", true).apply()
 
         val currentUsers = getUsers().toMutableList()
         var luUser = currentUsers.find { it.name.equals("Lu Xiaojun", ignoreCase = true) }
@@ -35,33 +36,25 @@ class UserRepository(context: Context) {
             setActiveUserId(luUser.id)
         }
 
+        val videoFile = java.io.File(
+            java.io.File(context.filesDir, "saved_videos").apply { mkdirs() },
+            "Lu_Xiaojun_Snatch_Analyzed.mp4"
+        )
         val demoVideoPath = try {
-            val videoDir = java.io.File(context.filesDir, "saved_videos").apply { mkdirs() }
-            val outVideo = java.io.File(videoDir, "Lu_Xiaojun_Snatch_Analyzed.mp4")
             context.resources.openRawResource(com.speedtracker.R.raw.lu_xiaojun_snatch_analyzed).use { input ->
-                java.io.FileOutputStream(outVideo).use { output ->
+                java.io.FileOutputStream(videoFile).use { output ->
                     input.copyTo(output)
                 }
             }
-            outVideo.absolutePath
+            videoFile.absolutePath
         } catch (_: Exception) {
             null
         }
 
-        val demoPdfPath = try {
-            val reportsDir = java.io.File(context.filesDir, "reports").apply { mkdirs() }
-            val outPdf = java.io.File(reportsDir, "Lu_Xiaojun_Snatch_Report.pdf")
-            context.resources.openRawResource(com.speedtracker.R.raw.lu_xiaojun_snatch_report).use { input ->
-                java.io.FileOutputStream(outPdf).use { output ->
-                    input.copyTo(output)
-                }
-            }
-            outPdf.absolutePath
-        } catch (_: Exception) {
-            null
-        }
+        val reportsDir = java.io.File(context.filesDir, "reports").apply { mkdirs() }
+        val targetPdfFile = java.io.File(reportsDir, "Lu_Xiaojun_Snatch_Report.pdf")
 
-        // Reemplazar el ejemplo anterior v1 (si existía) o agregar el ejemplo real analizado
+        // Reemplazar el ejemplo anterior para asegurar el informe limpio de 1 sola página (no Complex)
         val existingSessions = getSessions()
             .filterNot { it.id == "lu_xiaojun_snatch_example" }
             .toMutableList()
@@ -79,11 +72,52 @@ class UserRepository(context: Context) {
                 powerWattsPerKg = 24.5,
                 horizontalDeviationCm = 9.5,
                 videoExportPath = demoVideoPath,
-                pdfReportPath = demoPdfPath,
+                pdfReportPath = targetPdfFile.absolutePath,
                 timestamp = System.currentTimeMillis()
             )
         )
         prefs.edit().putString("sessions", gson.toJson(existingSessions)).apply()
+
+        // Generar el informe PDF limpio de 1 sola página en segundo plano usando el video real de Lu Xiaojun
+        if (demoVideoPath != null) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                try {
+                    val generated = com.speedtracker.core.report.BiomechanicalPdfReportGenerator.generateReport(
+                        context = context.applicationContext,
+                        videoUri = android.net.Uri.fromFile(videoFile),
+                        athleteName = "Lu Xiaojun",
+                        athleteWeightKg = 77.0,
+                        exerciseName = "Arranque (Snatch)",
+                        exerciseFamily = "Olímpicos (DLP)",
+                        loadKg = 50.0,
+                        peakVelocity = 3.29,
+                        meanVelocity = 0.95,
+                        vmpVelocity = 1.13,
+                        concentricDurationMs = 3003L,
+                        timeToPeakMs = 693L,
+                        rfdNPerSec = 118,
+                        peakPowerWatts = 1884.0,
+                        relativeWattsPerKg = 24.5,
+                        peakForceN = 572.0,
+                        workJoules = 781.0,
+                        estimatedOneRM = 97.0,
+                        pctOneRM = 51.0,
+                        horizontalDeviationCm = 9.5,
+                        trackingPoints = emptyList(),
+                        trimStartMs = 0L,
+                        trimEndMs = 3000L,
+                        repsList = emptyList(),
+                        exerciseSequenceNames = listOf("Arranque"),
+                        exerciseMvt = 0.85,
+                        isDarkTheme = true
+                    )
+                    generated.copyTo(targetPdfFile, overwrite = true)
+                    generated.delete()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        }
     }
 
     fun saveUser(name: String, weight: Double): User {
