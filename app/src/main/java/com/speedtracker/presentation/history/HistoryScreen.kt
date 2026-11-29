@@ -153,86 +153,170 @@ fun HistoryScreen(
                 }
             }
 
-            // 2. Barra inferior de filtro por Deportista (por defecto: Todos los deportistas)
+            // 2. Selector de Deportista con Pop-up (por defecto: Todos los deportistas)
             item {
+                var showAthleteFilterPopup by remember { mutableStateOf(false) }
+                val selectedAthleteLabel = if (selectedAthleteFilterId == "ALL_ATHLETES") {
+                    "Todos los deportistas (${sessions.size})"
+                } else {
+                    val userObj = allUsers.find { it.id == selectedAthleteFilterId }
+                    val count = sessions.count { it.userId == selectedAthleteFilterId }
+                    "${userObj?.name ?: "Atleta"} ($count)"
+                }
+
                 Surface(
+                    onClick = { showAthleteFilterPopup = true },
                     color = Color(0xFF181D22),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFF2B3642)),
+                    border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Person,
                                 contentDescription = null,
                                 tint = Color(0xFF00FFCC),
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(17.dp)
                             )
-                            Text(
-                                text = "Filtrar por Deportista:",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val isAllSelected = selectedAthleteFilterId == "ALL_ATHLETES"
-                            Surface(
-                                onClick = { selectedAthleteFilterId = "ALL_ATHLETES" },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isAllSelected) Color(0xFF00FFCC).copy(alpha = 0.20f) else Color(0xFF222932),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isAllSelected) Color(0xFF00FFCC) else Color(0xFF334155)
-                                )
-                            ) {
+                            Column {
                                 Text(
-                                    text = "Todos los deportistas (${sessions.size})",
-                                    color = if (isAllSelected) Color(0xFF00FFCC) else Color.LightGray,
-                                    fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 11.5.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    text = "Filtrar por Deportista",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = selectedAthleteLabel,
+                                    color = Color(0xFF00FFCC),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = "Seleccionar deportista",
+                            tint = Color(0xFF00FFCC)
+                        )
+                    }
+                }
 
-                            allUsers.forEach { user ->
-                                val count = sessions.count { it.userId == user.id }
-                                val isSel = selectedAthleteFilterId == user.id
+                if (showAthleteFilterPopup) {
+                    AlertDialog(
+                        onDismissRequest = { showAthleteFilterPopup = false },
+                        containerColor = Color(0xFF12161D),
+                        titleContentColor = Color.White,
+                        textContentColor = Color.White,
+                        title = {
+                            Text(
+                                "Seleccionar Deportista",
+                                color = Color(0xFF00FFCC),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        },
+                        text = {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 320.dp)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val isAllSelected = selectedAthleteFilterId == "ALL_ATHLETES"
                                 Surface(
-                                    onClick = { selectedAthleteFilterId = user.id },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.20f) else Color(0xFF222932),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isSel) Color(0xFF00FFCC) else Color(0xFF334155)
-                                    )
+                                    onClick = {
+                                        selectedAthleteFilterId = "ALL_ATHLETES"
+                                        showAthleteFilterPopup = false
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isAllSelected) Color(0xFF00FFCC).copy(alpha = 0.16f) else Color(0xFF1B222C),
+                                    border = BorderStroke(1.dp, if (isAllSelected) Color(0xFF00FFCC) else Color(0xFF2C394A)),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        text = "${user.name} ($count)",
-                                        color = if (isSel) Color(0xFF00FFCC) else Color.LightGray,
-                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 11.5.sp,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Todos los deportistas (${sessions.size})",
+                                            color = if (isAllSelected) Color(0xFF00FFCC) else Color.White,
+                                            fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp
+                                        )
+                                        if (isAllSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color(0xFF00FFCC),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                allUsers.forEach { user ->
+                                    val count = sessions.count { it.userId == user.id }
+                                    val isSel = selectedAthleteFilterId == user.id
+                                    Surface(
+                                        onClick = {
+                                            selectedAthleteFilterId = user.id
+                                            showAthleteFilterPopup = false
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.16f) else Color(0xFF1B222C),
+                                        border = BorderStroke(1.dp, if (isSel) Color(0xFF00FFCC) else Color(0xFF2C394A)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "${user.name} ($count)",
+                                                color = if (isSel) Color(0xFF00FFCC) else Color.White,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                fontSize = 13.sp,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (isSel) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFF00FFCC),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showAthleteFilterPopup = false }) {
+                                Text("Cerrar", color = Color(0xFF00FFCC))
+                            }
                         }
-                    }
+                    )
                 }
             }
 

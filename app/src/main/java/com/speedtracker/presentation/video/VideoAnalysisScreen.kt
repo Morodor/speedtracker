@@ -3360,65 +3360,84 @@ fun VideoAnalysisScreen(
                 var analysisDataYOffset by remember { mutableStateOf(0) }
                 var actionsYOffset by remember { mutableStateOf(0) }
                 var previewPlaybackPosMs by remember { mutableLongStateOf(trimStartMs) }
+                val complexAdvices = remember(trackingPointsResult, peakVelocity, selectedExerciseSequence) {
+                    BiomechanicalPdfReportGenerator.buildComplexMovementAdvices(
+                        trackingPoints = trackingPointsResult,
+                        peakVelocity = peakVelocity,
+                        repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
+                        exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList()
+                    )
+                }
+                var selectedComplexViewIndex by remember(selectedExerciseSequence) { mutableIntStateOf(-1) }
+                var showComplexViewPicker by remember { mutableStateOf(false) }
 
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .padding(horizontal = 8.dp)
-                    ) {
-
-
-                        // 1. Vista Previa Interactiva del Video Analizado (Trayectoria Bar Path + Retícula en tiempo real)
-                        AnalysisResultVideoPreview(
-                            videoUriString = videoUriString,
-                            videoNativeWidth = videoNativeWidth,
-                            videoNativeHeight = videoNativeHeight,
-                            trimStartMs = trimStartMs,
-                            trimEndMs = trimEndMs,
-                            trackingPoints = trackingPointsResult,
-                            originBaselineY = VBTAnalyzer.originBaselineY,
-                            lowestInflectionY = VBTAnalyzer.lowestInflectionY,
-                            mode = currentMode ?: "VBT",
-                            barbellLoadKg = currentLoadKg,
-                            calibratedPlateRadius = calibratedPlateRadiusVideo,
-                            externalSeekPosMs = resultSeekPosMs,
-                            onCurrentPositionChange = { previewPlaybackPosMs = it },
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val viewportHeight = maxHeight
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 6.dp)
-                        )
-
-                        // 2. Telemetría Cinemática JUSTO DEBAJO DEL VIDEO (Visible al instante al presionar Play y con Scrubbing táctil)
-                        if (trackingPointsResult.size >= 2) {
-                            val chartPeakV = if (currentMode == "JUMP") {
-                                val takeoffV = (jumpMetricsResult?.flightTimeSeconds ?: 0.5) * (9.81 / 2.0)
-                                trackingPointsResult.maxOfOrNull { it.velocityMps }?.takeIf { it > 0.1 } ?: takeoffV
-                            } else {
-                                peakVelocity
-                            }
-                            val chartMeanV = if (currentMode == "JUMP") {
-                                val takeoffV = (jumpMetricsResult?.flightTimeSeconds ?: 0.5) * (9.81 / 2.0)
-                                takeoffV * 0.72
-                            } else {
-                                meanVelocity
-                            }
-                            KinematicTelemetryChart(
-                                trackingPoints = trackingPointsResult,
-                                peakVelocity = chartPeakV,
-                                meanVelocity = chartMeanV,
-                                vmpVelocity = if (currentMode == "VBT") vmpVelocity else null,
-                                currentVideoPosMs = (previewPlaybackPosMs - trimStartMs).coerceAtLeast(0L),
-                                onSeekToTimestamp = { relativeMs ->
-                                    resultSeekPosMs = trimStartMs + relativeMs.coerceAtLeast(0L)
-                                },
+                                .fillMaxSize()
+                                .verticalScroll(scrollState)
+                                .padding(horizontal = 8.dp)
+                        ) {
+                            // Bloque inicial a pantalla completa: SOLO Video + Telemetría Cinemática por defecto
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                            )
-                        }
+                                    .heightIn(min = viewportHeight)
+                                    .padding(bottom = 66.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                // 1. Vista Previa Interactiva del Video Analizado (Trayectoria Bar Path + Retícula en tiempo real)
+                                AnalysisResultVideoPreview(
+                                    videoUriString = videoUriString,
+                                    videoNativeWidth = videoNativeWidth,
+                                    videoNativeHeight = videoNativeHeight,
+                                    trimStartMs = trimStartMs,
+                                    trimEndMs = trimEndMs,
+                                    trackingPoints = trackingPointsResult,
+                                    originBaselineY = VBTAnalyzer.originBaselineY,
+                                    lowestInflectionY = VBTAnalyzer.lowestInflectionY,
+                                    mode = currentMode ?: "VBT",
+                                    barbellLoadKg = currentLoadKg,
+                                    calibratedPlateRadius = calibratedPlateRadiusVideo,
+                                    externalSeekPosMs = resultSeekPosMs,
+                                    onCurrentPositionChange = { previewPlaybackPosMs = it },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp)
+                                )
+
+                                // 2. Telemetría Cinemática JUSTO DEBAJO DEL VIDEO (Visible al instante al presionar Play y con Scrubbing táctil)
+                                if (trackingPointsResult.size >= 2) {
+                                    val chartPeakV = if (currentMode == "JUMP") {
+                                        val takeoffV = (jumpMetricsResult?.flightTimeSeconds ?: 0.5) * (9.81 / 2.0)
+                                        trackingPointsResult.maxOfOrNull { it.velocityMps }?.takeIf { it > 0.1 } ?: takeoffV
+                                    } else {
+                                        peakVelocity
+                                    }
+                                    val chartMeanV = if (currentMode == "JUMP") {
+                                        val takeoffV = (jumpMetricsResult?.flightTimeSeconds ?: 0.5) * (9.81 / 2.0)
+                                        takeoffV * 0.72
+                                    } else {
+                                        meanVelocity
+                                    }
+                                    KinematicTelemetryChart(
+                                        trackingPoints = trackingPointsResult,
+                                        peakVelocity = chartPeakV,
+                                        meanVelocity = chartMeanV,
+                                        vmpVelocity = if (currentMode == "VBT") vmpVelocity else null,
+                                        currentVideoPosMs = (previewPlaybackPosMs - trimStartMs).coerceAtLeast(0L),
+                                        onSeekToTimestamp = { relativeMs ->
+                                            resultSeekPosMs = trimStartMs + relativeMs.coerceAtLeast(0L)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 6.dp)
+                                    )
+                                }
+                            }
 
                         // 3. ANCHOR: DATOS ANÁLISIS (Cuadro de Ejercicio debajo del gráfico de telemetría + Métricas)
                         Box(
@@ -3624,11 +3643,49 @@ fun VideoAnalysisScreen(
                                         }
                                     }
                                 } else if (currentMode == "VBT") {
-                                    // Ficha de Datos de Sesión (Debajo de Telemetría Cinemática, perfectamente alineada sin desencuadrar el badge derecho)
+                                    val isComplexSet = selectedExerciseSequence.size > 1
+                                    val activeComplexAdvice = if (isComplexSet && selectedComplexViewIndex in complexAdvices.indices) {
+                                        complexAdvices[selectedComplexViewIndex]
+                                    } else null
+                                    val selectedExerciseModel = if (isComplexSet && selectedComplexViewIndex in selectedExerciseSequence.indices) {
+                                        selectedExerciseSequence[selectedComplexViewIndex]
+                                    } else selectedExerciseModel
+                                    val peakVelocity = activeComplexAdvice?.peakVelocity ?: peakVelocity
+                                    val meanVelocity = activeComplexAdvice?.meanVelocity ?: meanVelocity
+                                    val vmpVelocity = if (activeComplexAdvice != null) {
+                                        (meanVelocity * 1.05).coerceAtMost(peakVelocity)
+                                    } else vmpVelocity
+                                    val peakAccel = if (activeComplexAdvice != null) {
+                                        (peakVelocity / 0.55).coerceIn(0.5, 6.0) * 1.5
+                                    } else peakAccel
+                                    val meanForceN = if (activeComplexAdvice != null) {
+                                        currentLoadKg * (9.81 + (peakAccel / 1.5))
+                                    } else meanForceN
+                                    val peakForceN = if (activeComplexAdvice != null) {
+                                        currentLoadKg * (9.81 + peakAccel)
+                                    } else peakForceN
+                                    val peakPowerWatts = if (activeComplexAdvice != null) {
+                                        peakForceN * peakVelocity
+                                    } else peakPowerWatts
+                                    val relativeWattsPerKg = peakPowerWatts / athleteWeight
+                                    val workJoules = if (activeComplexAdvice != null) {
+                                        meanForceN * romMeters
+                                    } else workJoules
+                                    val pctOneRM = selectedExerciseModel.calculatePercentOneRM(peakVelocity, meanVelocity)
+                                    val estimatedOneRM = selectedExerciseModel.estimateOneRM(currentLoadKg, peakVelocity, meanVelocity)
+                                    val headerExerciseTitle = if (activeComplexAdvice != null) {
+                                        "${selectedComplexViewIndex + 1}. ${selectedExerciseModel.displayName}"
+                                    } else combinedExerciseDisplayName
+
+                                    // Ficha de Datos de Sesión (Con pop-up para elegir ejercicio individual si es Complex)
                                     Surface(
+                                        onClick = { if (isComplexSet) showComplexViewPicker = true },
                                         shape = RoundedCornerShape(10.dp),
                                         color = Color(0xFF1E1E1E),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF333333)),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            if (isComplexSet) Color(0xFF00FFCC).copy(alpha = 0.55f) else Color(0xFF333333)
+                                        ),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(bottom = 10.dp)
@@ -3654,7 +3711,7 @@ fun VideoAnalysisScreen(
                                                     Spacer(modifier = Modifier.width(8.dp))
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Text(
-                                                            text = combinedExerciseDisplayName,
+                                                            text = headerExerciseTitle,
                                                             color = Color.White,
                                                             fontWeight = FontWeight.Bold,
                                                             fontSize = 13.5.sp,
@@ -3663,7 +3720,8 @@ fun VideoAnalysisScreen(
                                                         )
                                                         Text(
                                                             text = when {
-                                                                selectedExerciseSequence.size > 1 -> "Complex (${selectedExerciseSequence.size} ejercicios) • Olímpicos (DLP)"
+                                                                isComplexSet && activeComplexAdvice == null -> "Complex (${selectedExerciseSequence.size} ejercicios) • Toca para filtrar ▾"
+                                                                isComplexSet && activeComplexAdvice != null -> "Vista individual del Complex • Toca para cambiar ▾"
                                                                 selectedExerciseModel.family == VBTExerciseFamily.HILL_TRADITIONAL -> "Tradicionales (Ley de Hill)"
                                                                 else -> "Olímpicos (DLP) • MVT: ${selectedExerciseModel.mvt} m/s"
                                                             },
@@ -4013,14 +4071,6 @@ fun VideoAnalysisScreen(
                                         rfdNPerSec = rfdNPerSec,
                                         exerciseName = combinedExerciseDisplayName
                                     )
-                                    val complexAdvices = remember(trackingPointsResult, peakVelocity, selectedExerciseSequence) {
-                                        BiomechanicalPdfReportGenerator.buildComplexMovementAdvices(
-                                            trackingPoints = trackingPointsResult,
-                                            peakVelocity = peakVelocity,
-                                            repsList = com.speedtracker.core.math.VBTAnalyzer.currentSetReps.toList(),
-                                            exerciseSequenceNames = if (currentMode == "VBT") selectedExerciseSequence.map { it.shortName } else emptyList()
-                                        )
-                                    }
                                     BiomechanicalInterpretationCard(
                                         evaluation = evaluation,
                                         peakVelocity = peakVelocity,
@@ -4487,6 +4537,89 @@ fun VideoAnalysisScreen(
                         Spacer(modifier = Modifier.height(84.dp))
                     }
 
+                    if (showComplexViewPicker && selectedExerciseSequence.size > 1) {
+                        AlertDialog(
+                            onDismissRequest = { showComplexViewPicker = false },
+                            containerColor = Color(0xFF12161D),
+                            titleContentColor = Color.White,
+                            textContentColor = Color.White,
+                            title = {
+                                Text(
+                                    "Datos del Complex",
+                                    color = Color(0xFF00FFCC),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val allSel = selectedComplexViewIndex == -1
+                                    Surface(
+                                        onClick = {
+                                            selectedComplexViewIndex = -1
+                                            showComplexViewPicker = false
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (allSel) Color(0xFF00FFCC).copy(alpha = 0.16f) else Color(0xFF1B222C),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, if (allSel) Color(0xFF00FFCC) else Color(0xFF2C394A)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "Complex Completo (${selectedExerciseSequence.size} ejercicios)",
+                                                color = if (allSel) Color(0xFF00FFCC) else Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.5.sp
+                                            )
+                                            if (allSel) {
+                                                Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF00FFCC), modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+                                    selectedExerciseSequence.forEachIndexed { idx, exModel ->
+                                        val isSel = selectedComplexViewIndex == idx
+                                        Surface(
+                                            onClick = {
+                                                selectedComplexViewIndex = idx
+                                                showComplexViewPicker = false
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.16f) else Color(0xFF1B222C),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSel) Color(0xFF00FFCC) else Color(0xFF2C394A)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    "${idx + 1}. ${exModel.shortName}",
+                                                    color = if (isSel) Color(0xFF00FFCC) else Color.White,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                    fontSize = 12.5.sp,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (isSel) {
+                                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF00FFCC), modifier = Modifier.size(16.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { showComplexViewPicker = false }) {
+                                    Text("Cerrar", color = Color(0xFF00FFCC))
+                                }
+                            }
+                        )
+                    }
+
                     // Barra persistente de navegación: [Video] [Datos Analizados] [Acciones]
                     // Solo el botón de la sección actual tiene color (#00FFCC) y cambia dinámicamente al hacer scroll o tocar.
                     var manualTabOverride by remember { mutableStateOf<Int?>(null) }
@@ -4635,6 +4768,7 @@ fun VideoAnalysisScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -7950,6 +8084,64 @@ fun PreCalibrationSetupDialog(
                             }
                         }
 
+                        // Selector rápido integrado para cambiar entre Ley de Hill y DLP sin perder el Complex armado
+                        if (currentMode == "VBT") {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                val isHillActive = setupFamily == VBTExerciseFamily.HILL_TRADITIONAL
+                                val isDlpActive = setupFamily == VBTExerciseFamily.DLP_OLYMPIC
+
+                                Surface(
+                                    onClick = { onFamilyChange(VBTExerciseFamily.HILL_TRADITIONAL) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isHillActive) accentColor.copy(alpha = 0.22f) else Color(0xFF14181E),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        if (isHillActive) 2.dp else 1.dp,
+                                        if (isHillActive) accentColor else Color(0xFF2D3744)
+                                    ),
+                                    shadowElevation = if (isHillActive) 8.dp else 0.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "Ley de Hill",
+                                            color = if (isHillActive) accentColor else Color(0xFF94A3B8),
+                                            fontSize = 14.sp,
+                                            fontWeight = if (isHillActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = { onFamilyChange(VBTExerciseFamily.DLP_OLYMPIC) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isDlpActive) accentColor.copy(alpha = 0.22f) else Color(0xFF14181E),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        if (isDlpActive) 2.dp else 1.dp,
+                                        if (isDlpActive) accentColor else Color(0xFF2D3744)
+                                    ),
+                                    shadowElevation = if (isDlpActive) 8.dp else 0.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "DLP (Olímpicos)",
+                                            color = if (isDlpActive) accentColor else Color(0xFF94A3B8),
+                                            fontSize = 14.sp,
+                                            fontWeight = if (isDlpActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         // Barra visual con el orden de ejercicios seleccionados en el video
                         if (currentMode == "VBT") {
                             Spacer(modifier = Modifier.height(8.dp))
@@ -8109,10 +8301,13 @@ fun PreCalibrationSetupDialog(
                             }
                         } else {
                             // Catálogo completo filtrado por la familia activa (36 Olímpicos DLP o Ley de Hill)
+                            val pickerContext = androidx.compose.ui.platform.LocalContext.current
                             val filteredExercises = VBTExerciseModel.values().filter { it.family == setupFamily }
                             filteredExercises.forEach { model ->
                                 val orderIndices = selectedExerciseSequence.mapIndexedNotNull { idx, m -> if (m == model) idx + 1 else null }
                                 val isSelected = orderIndices.isNotEmpty()
+                                val customTitle = com.speedtracker.data.ExerciseRepository.getDisplayName(pickerContext, model)
+                                val customMvt = com.speedtracker.data.ExerciseRepository.getMvt(pickerContext, model)
 
                                 Row(
                                     modifier = Modifier
@@ -8142,7 +8337,7 @@ fun PreCalibrationSetupDialog(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Text(
-                                            text = model.displayName,
+                                            text = customTitle,
                                             color = if (isSelected) accentColor else Color.White,
                                             fontSize = 14.5.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
@@ -8151,9 +8346,9 @@ fun PreCalibrationSetupDialog(
                                         )
                                         Text(
                                             text = if (model.usesPeakVelocity)
-                                                "PV (Pico) • MVT: ${String.format(Locale.US, "%.2f", model.mvt)} m/s"
+                                                "PV (Pico) • MVT: ${String.format(Locale.US, "%.2f", customMvt)} m/s"
                                             else
-                                                "VM (Media) • MVT: ${String.format(Locale.US, "%.2f", model.mvt)} m/s",
+                                                "VM (Media) • MVT: ${String.format(Locale.US, "%.2f", customMvt)} m/s",
                                             color = labelColor,
                                             fontSize = 11.sp,
                                             maxLines = 1

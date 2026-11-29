@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
@@ -15,11 +16,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import com.speedtracker.data.UserRepository
 import com.speedtracker.presentation.athletes.AthletesScreen
 import com.speedtracker.presentation.camera.CameraScreen
 import com.speedtracker.presentation.camera.CameraTutorialScreen
 import com.speedtracker.presentation.dashboard.DashboardScreen
+import com.speedtracker.presentation.exercises.ExercisesScreen
 import com.speedtracker.presentation.history.HistoryScreen
 import com.speedtracker.presentation.splash.SplashScreen
 import com.speedtracker.presentation.splash.UserSelectionScreen
@@ -120,7 +123,7 @@ fun SpeedTrackerApp() {
                                 selected = currentTab == "dashboard",
                                 onClick = { currentTab = "dashboard" },
                                 icon = { Icon(Icons.Default.Home, contentDescription = "Panel") },
-                                label = { Text("Panel") },
+                                label = { Text("Panel", fontSize = 10.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Color.Black,
                                     selectedTextColor = Color(0xFF00FFCC),
@@ -133,7 +136,7 @@ fun SpeedTrackerApp() {
                                 selected = false,
                                 onClick = { activeOverlay = "quick_camera" },
                                 icon = { Icon(Icons.Default.Bolt, contentDescription = "Rápido") },
-                                label = { Text("Rápido") },
+                                label = { Text("Rápido", fontSize = 10.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Color(0xFFFF9800),
                                     selectedTextColor = Color(0xFFFF9800),
@@ -142,10 +145,23 @@ fun SpeedTrackerApp() {
                                 )
                             )
                             NavigationBarItem(
+                                selected = currentTab == "exercises",
+                                onClick = { currentTab = "exercises" },
+                                icon = { Icon(Icons.Default.FitnessCenter, contentDescription = "Ejercicios") },
+                                label = { Text("Ejercicios", fontSize = 10.sp, maxLines = 1) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color.Black,
+                                    selectedTextColor = Color(0xFF00FFCC),
+                                    indicatorColor = Color(0xFF00FFCC),
+                                    unselectedIconColor = Color.Gray,
+                                    unselectedTextColor = Color.Gray
+                                )
+                            )
+                            NavigationBarItem(
                                 selected = currentTab == "athletes",
                                 onClick = { currentTab = "athletes" },
                                 icon = { Icon(Icons.Default.People, contentDescription = "Atletas") },
-                                label = { Text("Atletas") },
+                                label = { Text("Atletas", fontSize = 10.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Color.Black,
                                     selectedTextColor = Color(0xFF00FFCC),
@@ -158,7 +174,7 @@ fun SpeedTrackerApp() {
                                 selected = currentTab == "history",
                                 onClick = { currentTab = "history" },
                                 icon = { Icon(Icons.Default.History, contentDescription = "Historial") },
-                                label = { Text("Historial") },
+                                label = { Text("Historial", fontSize = 10.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Color.Black,
                                     selectedTextColor = Color(0xFF00FFCC),
@@ -194,6 +210,9 @@ fun SpeedTrackerApp() {
                                         activeOverlay = "video_analysis"
                                     }
                                 )
+                            }
+                            "exercises" -> {
+                                ExercisesScreen()
                             }
                             "athletes" -> {
                                 AthletesScreen(userRepository = userRepository)
