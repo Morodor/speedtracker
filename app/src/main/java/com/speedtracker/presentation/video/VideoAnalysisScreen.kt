@@ -3381,15 +3381,14 @@ fun VideoAnalysisScreen(
                                 .verticalScroll(scrollState)
                                 .padding(horizontal = 8.dp)
                         ) {
-                            // Bloque inicial a pantalla completa: SOLO Video + Telemetría Cinemática por defecto
+                            // Bloque inicial a pantalla completa: SOLO Video + Telemetría Cinemática por defecto (sin espacio desperdiciado)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = viewportHeight)
-                                    .padding(bottom = 66.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
+                                    .height(viewportHeight)
+                                    .padding(bottom = 66.dp)
                             ) {
-                                // 1. Vista Previa Interactiva del Video Analizado (Trayectoria Bar Path + Retícula en tiempo real)
+                                // 1. Vista Previa Interactiva del Video Analizado (ocupa todo el espacio disponible sobre la telemetría)
                                 AnalysisResultVideoPreview(
                                     videoUriString = videoUriString,
                                     videoNativeWidth = videoNativeWidth,
@@ -3406,6 +3405,7 @@ fun VideoAnalysisScreen(
                                     onCurrentPositionChange = { previewPlaybackPosMs = it },
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .weight(1f)
                                         .padding(bottom = 6.dp)
                                 )
 
@@ -6218,13 +6218,13 @@ fun AnalysisResultVideoPreview(
             brush = androidx.compose.ui.graphics.SolidColor(Color(0x5500FFCC))
         )
     ) {
-        Column {
+        Column(modifier = Modifier.fillMaxSize()) {
             // Contenedor del video con Canvas de trayectoria superpuesto centrado (pinchar sobre el video pausa/reproduce)
             val videoTapInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(previewHeight)
+                    .weight(1f)
                     .background(Color.Black)
                     .clickable(
                         interactionSource = videoTapInteraction,

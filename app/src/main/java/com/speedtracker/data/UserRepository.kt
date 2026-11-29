@@ -16,6 +16,63 @@ class UserRepository(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("speed_tracker_db", Context.MODE_PRIVATE)
     private val gson = Gson()
 
+    init {
+        ensureDefaultLuXiaojunExample(context)
+    }
+
+    private fun ensureDefaultLuXiaojunExample(context: Context) {
+        if (prefs.getBoolean("seeded_lu_xiaojun_snatch_v1", false)) return
+        prefs.edit().putBoolean("seeded_lu_xiaojun_snatch_v1", true).apply()
+
+        val currentUsers = getUsers().toMutableList()
+        var luUser = currentUsers.find { it.name.equals("Lu Xiaojun", ignoreCase = true) }
+        if (luUser == null) {
+            luUser = User(id = "lu_xiaojun_demo", name = "Lu Xiaojun", bodyWeightKg = 77.0)
+            currentUsers.add(0, luUser)
+            prefs.edit().putString("users", gson.toJson(currentUsers)).apply()
+        }
+        if (prefs.getString("active_user", null) == null) {
+            setActiveUserId(luUser.id)
+        }
+
+        val existingSessions = getSessions().toMutableList()
+        val hasSnatchDemo = existingSessions.any { it.userId == luUser.id && it.activityType.contains("Snatch", ignoreCase = true) }
+        if (!hasSnatchDemo) {
+            val demoVideoPath = try {
+                val videoDir = java.io.File(context.filesDir, "saved_videos").apply { mkdirs() }
+                val outVideo = java.io.File(videoDir, "Lu_Xiaojun_Snatch_Demo.mp4")
+                if (!outVideo.exists()) {
+                    context.resources.openRawResource(com.speedtracker.R.raw.sample_snatch).use { input ->
+                        java.io.FileOutputStream(outVideo).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                }
+                outVideo.absolutePath
+            } catch (_: Exception) {
+                null
+            }
+
+            existingSessions.add(
+                Session(
+                    id = "lu_xiaojun_snatch_example",
+                    userId = luUser.id,
+                    activityType = "VBT (Arranque (Snatch))",
+                    result = 2.18,
+                    meanVelocity = 1.42,
+                    vmpVelocity = 1.54,
+                    loadKg = 135.0,
+                    powerWatts = 3240.0,
+                    powerWattsPerKg = 42.1,
+                    horizontalDeviationCm = 4.8,
+                    videoExportPath = demoVideoPath,
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+            prefs.edit().putString("sessions", gson.toJson(existingSessions)).apply()
+        }
+    }
+
     fun saveUser(name: String, weight: Double): User {
         val users = getUsers().toMutableList()
         val newUser = User(UUID.randomUUID().toString(), name, weight)

@@ -242,23 +242,23 @@ object BiomechanicalPdfReportGenerator {
         paint.style = Paint.Style.FILL
 
         // Columna 1: Atleta
-        textPaint.color = Color.parseColor("#64748B")
+        textPaint.color = subTextColor
         textPaint.textSize = 8f
         canvas.drawText("ATLETA", 32f, 101f, textPaint)
-        textPaint.color = Color.parseColor("#0F172A")
+        textPaint.color = primaryTextColor
         textPaint.textSize = 10.5f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         canvas.drawText(athleteName, 32f, 116f, textPaint)
-        textPaint.color = Color.parseColor("#475569")
+        textPaint.color = labelTextColor
         textPaint.textSize = 8.5f
         textPaint.typeface = Typeface.DEFAULT
         canvas.drawText("Peso corporal: ${String.format(Locale.US, "%.1f", athleteWeightKg)} kg", 32f, 127f, textPaint)
 
         // Columna 2: Ejercicio (Auto-ajuste de fuente para nombres largos o complexes sin invadir Columna 3)
-        textPaint.color = Color.parseColor("#64748B")
+        textPaint.color = subTextColor
         textPaint.textSize = 8f
         canvas.drawText(if (exerciseSequenceNames.size > 1) "SECUENCIA COMPLEX (${exerciseSequenceNames.size} EJERCICIOS)" else "EJERCICIO / MODALIDAD", 215f, 101f, textPaint)
-        textPaint.color = Color.parseColor("#0F172A")
+        textPaint.color = primaryTextColor
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         var exFontSize = 10.2f
         textPaint.textSize = exFontSize
@@ -274,22 +274,22 @@ object BiomechanicalPdfReportGenerator {
             "$cut..."
         } else exerciseName
         canvas.drawText(fittedExerciseName, 215f, 116f, textPaint)
-        textPaint.color = Color.parseColor("#475569")
+        textPaint.color = labelTextColor
         textPaint.textSize = 8.2f
         textPaint.typeface = Typeface.DEFAULT
         val famSub = "Umbral MVT: ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $exerciseFamily"
         canvas.drawText(famSub, 215f, 127f, textPaint)
 
         // Columna 3: Carga y Fatiga
-        textPaint.color = Color.parseColor("#64748B")
+        textPaint.color = subTextColor
         textPaint.textSize = 8f
         canvas.drawText(if (isMultiRepOrComplex) "CARGA & SERIE" else "CARGA EVALUADA", 415f, 101f, textPaint)
-        textPaint.color = Color.parseColor("#00875A")
+        textPaint.color = accentHighlightColor
         textPaint.textSize = 12f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         val loadTitle = if (isMultiRepOrComplex) "${loadKg.toInt()} kg (${finalReps.size} reps)" else "${loadKg.toInt()} kg"
         canvas.drawText(loadTitle, 415f, 116f, textPaint)
-        textPaint.color = Color.parseColor("#475569")
+        textPaint.color = labelTextColor
         textPaint.textSize = 8.5f
         textPaint.typeface = Typeface.DEFAULT
         val loadSub = if (isMultiRepOrComplex) {
@@ -299,11 +299,11 @@ object BiomechanicalPdfReportGenerator {
         }
         canvas.drawText(loadSub, 415f, 127f, textPaint)
 
-        // 4. Extracción de Precisión (OPTION_CLOSEST) y Dibujo de 4 Fotogramas Biomecánicos Clave (verticales, atleta completo)
+        // 4. Extracción de Precisión (OPTION_CLOSEST) y Dibujo de 4 Fotogramas Biomecánicos Clave (verticales altos, disco completo)
         val frameCount = 4
         val frameGap = 6f
         val frameWidth = (555f - (frameCount - 1) * frameGap) / frameCount // 134.25f
-        val frameHeight = 158f
+        val frameHeight = 192f
         val frameY = 155f
         val targetAspect = frameWidth / frameHeight
 
@@ -473,7 +473,17 @@ object BiomechanicalPdfReportGenerator {
             if (i < frameBitmaps.size) {
                 val bmp = frameBitmaps[i]
                 val srcRect = Rect(0, 0, bmp.width, bmp.height)
-                val dstRect = RectF(fx + 1f, frameY + 1f, fx + frameWidth - 1f, frameY + frameHeight - 1f)
+                val innerW = frameWidth - 2f
+                val innerH = frameHeight - 2f
+                val bmpAspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                val boxAspect = innerW / innerH
+                val dstRect = if (bmpAspect < boxAspect) {
+                    val fitW = innerH * bmpAspect
+                    val padX = (innerW - fitW) / 2f
+                    RectF(fx + 1f + padX, frameY + 1f, fx + 1f + padX + fitW, frameY + 1f + innerH)
+                } else {
+                    RectF(fx + 1f, frameY + 1f, fx + frameWidth - 1f, frameY + frameHeight - 1f)
+                }
                 paint.isFilterBitmap = true
                 canvas.drawBitmap(bmp, srcRect, dstRect, paint)
             }
@@ -517,7 +527,7 @@ object BiomechanicalPdfReportGenerator {
         }
 
         // 5. Tabla de Métricas Biomecánicas (2 Columnas x 5 Filas)
-        val tableTop = 326f
+        val tableTop = 360f
         textPaint.color = sectionTitleColor
         textPaint.textSize = 9.5f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -540,13 +550,13 @@ object BiomechanicalPdfReportGenerator {
             Triple("Desvío de Barra (Drift)", if (horizontalDeviationCm != null) "${String.format(Locale.US, "%.1f", horizontalDeviationCm)} cm" else "-- cm", if ((horizontalDeviationCm ?: 0.0) <= 12.0) "Trayectoria vertical óptima y limpia" else "Desvío horizontal hacia adelante")
         )
 
-        val rowHeight = 24.5f
+        val rowHeight = 23f
         val colWidth = 270f
-        val startY = tableTop + 7f
+        val startY = tableTop + 6f
 
         // Dibujar Columna Izquierda
         for (row in 0 until 5) {
-            val ry = startY + row * (rowHeight + 2.5f)
+            val ry = startY + row * (rowHeight + 2f)
             val cardR = RectF(20f, ry, 20f + colWidth, ry + rowHeight)
             paint.color = cardBgColor
             canvas.drawRoundRect(cardR, 4f, 4f, paint)
@@ -576,7 +586,7 @@ object BiomechanicalPdfReportGenerator {
 
         // Dibujar Columna Derecha
         for (row in 0 until 5) {
-            val ry = startY + row * (rowHeight + 2.5f)
+            val ry = startY + row * (rowHeight + 2f)
             val rx = 25f + colWidth + 5f
             val cardR = RectF(rx, ry, rx + colWidth, ry + rowHeight)
             paint.color = cardBgColor
@@ -605,12 +615,12 @@ object BiomechanicalPdfReportGenerator {
             canvas.drawText(sub, rx + 8f, ry + 20.5f, textPaint)
         }
 
-        var nextSectionY = startY + 5 * (rowHeight + 2.5f) + 6f
+        var nextSectionY = startY + 5 * (rowHeight + 2f) + 6f
 
         // 6. Tarjeta Especial: ANÁLISIS DE SERIE MULTI-REP / DESGLOSE DE COMPLEX (si hay > 1 repetición)
         if (isMultiRepOrComplex) {
             val multiRepTop = nextSectionY
-            val multiRepHeight = 68f
+            val multiRepHeight = 58f
             val multiRepRect = RectF(20f, multiRepTop, 575f, multiRepTop + multiRepHeight)
 
             paint.color = Color.parseColor("#0F172A")
@@ -1163,19 +1173,19 @@ object BiomechanicalPdfReportGenerator {
             val maxX = trackingPoints.maxOf { it.x }
             val cx = ((minX + maxX) / 2f).coerceIn(0f, w.toFloat())
 
-            // Preservar toda la altura del fotograma para mostrar al atleta completo y todo el desplazamiento de la barra
-            var desiredH = h.toFloat()
-            var desiredW = desiredH * targetAspect
-
-            if (desiredW > w) {
-                desiredW = w.toFloat()
-                desiredH = (desiredW / targetAspect).coerceAtMost(h.toFloat())
+            // Preservar el 100% de la altura del fotograma para que el disco nunca se corte arriba ni abajo
+            val srcAspect = w.toFloat() / h.toFloat()
+            if (srcAspect <= targetAspect) {
+                cropW = w
+                cropH = h
+                cropLeft = 0
+                cropTop = 0
+            } else {
+                cropH = h
+                cropW = (h * targetAspect).toInt().coerceIn(1, w)
+                cropLeft = (cx - cropW / 2f).toInt().coerceIn(0, (w - cropW).coerceAtLeast(0))
+                cropTop = 0
             }
-
-            cropW = desiredW.toInt().coerceIn(1, w)
-            cropH = desiredH.toInt().coerceIn(1, h)
-            cropLeft = (cx - cropW / 2f).toInt().coerceIn(0, (w - cropW).coerceAtLeast(0))
-            cropTop = ((h - cropH) / 2f).toInt().coerceIn(0, (h - cropH).coerceAtLeast(0))
 
             // Dibujar detalles biomecánicos directamente sobre el fotograma antes del escalado
             val bmpCanvas = Canvas(baseBmp)
