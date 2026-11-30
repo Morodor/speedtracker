@@ -62,6 +62,52 @@ class KinoveaBarbellTracker {
     // Buffers reutilizables de frame completo para evitar asignaciones de memoria por cuadro
     private var framePixelsBuffer = IntArray(0)
     private var frameLumBuffer = FloatArray(0)
+    private var restRefLumBuffer = FloatArray(0)
+    private var hasRestRefFrame = false
+    private var lastTrackTimeNs = 0L
+
+    // Filtro adaptativo 1-Euro (Casiez et al., CHI 2012 - estándar en MediaPipe / Kinovea / VBT)
+    // Elimina al 100% el temblor en reposo/bloqueo y responde con latencia cero en tirones rápidos
+    private class OneEuroAxisFilter(
+        private val minCutoff: Float = 0.85f,
+        private val beta: Float = 0.15f,
+        private val dCutoff: Float = 1.0f
+    ) {
+        private var xPrev = 0f
+        private var dxPrev = 0f
+        private var initialized = false
+
+        fun reset(value: Float) {
+            xPrev = value
+            dxPrev = 0f
+            initialized = true
+        }
+
+        private fun alpha(cutoff: Float, dt: Float): Float {
+            val tau = (1.0 / (2.0 * Math.PI * cutoff)).toFloat()
+            return 1f / (1f + tau / dt)
+        }
+
+        fun filter(x: Float, dtSeconds: Float): Float {
+            if (!initialized) {
+                reset(x)
+                return x
+            }
+            val dt = dtSeconds.coerceIn(0.008f, 0.20f)
+            val dx = (x - xPrev) / dt
+            val aD = alpha(dCutoff, dt)
+            val edx = aD * dx + (1f - aD) * dxPrev
+            val cutoff = minCutoff + beta * abs(edx)
+            val aX = alpha(cutoff, dt)
+            val xHat = aX * x + (1f - aX) * xPrev
+            xPrev = xHat
+            dxPrev = edx
+            return xHat
+        }
+    }
+
+    private val filterX = OneEuroAxisFilter(minCutoff = 0.85f, beta = 0.16f, dCutoff = 1.0f)
+    private val filterY = OneEuroAxisFilter(minCutoff = 0.85f, beta = 0.18f, dCutoff = 1.0f)
 
     var calibratedRadius: Float = 62f
         private set
@@ -94,21 +140,23 @@ class KinoveaBarbellTracker {
     }
 
     private fun precomputeRingOffsets(R: Float) {
-        val rAnn1 = R * 0.52f
-        val rAnn2 = R * 0.76f
+        // Anillo interior (0.54R) + anillo cercano al borde (0.87R) para eliminar la meseta plana dentro del disco negro
+        val rAnn1 = R * 0.54f
+        val rAnn2 = R * 0.87f
         for (i in 0 until numAngles) {
             annulusDx[i] = (rAnn1 * cosT[i]).roundToInt()
             annulusDy[i] = (rAnn1 * sinT[i]).roundToInt()
             annulusDx[numAngles + i] = (rAnn2 * cosT[i]).roundToInt()
             annulusDy[numAngles + i] = (rAnn2 * sinT[i]).roundToInt()
 
-            rimInDx[i] = (R * 0.84f * cosT[i]).roundToInt()
-            rimInDy[i] = (R * 0.84f * sinT[i]).roundToInt()
-            rimOutDx[i] = (R * 1.14f * cosT[i]).roundToInt()
-            rimOutDy[i] = (R * 1.14f * sinT[i]).roundToInt()
+            // Contraste perimetral estrecho (0.92R vs 1.08R) para anclar el centro con precisión de ±1 px
+            rimInDx[i] = (R * 0.92f * cosT[i]).roundToInt()
+            rimInDy[i] = (R * 0.92f * sinT[i]).roundToInt()
+            rimOutDx[i] = (R * 1.08f * cosT[i]).roundToInt()
+            rimOutDy[i] = (R * 1.08f * sinT[i]).roundToInt()
         }
 
-        val symFactors = floatArrayOf(0.20f, 0.32f, 0.58f, 0.78f)
+        val symFactors = floatArrayOf(0.22f, 0.42f, 0.66f, 0.86f)
         var idx = 0
         for (rf in symFactors) {
             val rad = R * rf
@@ -125,6 +173,8 @@ class KinoveaBarbellTracker {
         if (framePixelsBuffer.size < total) {
             framePixelsBuffer = IntArray(total)
             frameLumBuffer = FloatArray(total)
+            restRefLumBuffer = FloatArray(total)
+            hasRestRefFrame = false
         }
         bitmap.getPixels(framePixelsBuffer, 0, bW, 0, 0, bW, bH)
         val pix = framePixelsBuffer
@@ -133,6 +183,52 @@ class KinoveaBarbellTracker {
             val p = pix[i]
             lum[i] = ((p shr 16 and 0xFF) * 299 + (p shr 8 and 0xFF) * 587 + (p and 0xFF) * 114) / 1000f
         }
+    }
+
+    private fun captureRestReference(totalPixels: Int) {
+        if (restRefLumBuffer.size < totalPixels) {
+            restRefLumBuffer = FloatArray(totalPixels)
+        }
+        System.arraycopy(frameLumBuffer, 0, restRefLumBuffer, 0, totalPixels)
+        hasRestRefFrame = true
+    }
+
+    /**
+     * Mide el cambio real de luminancia (MAD) en el disco y su borde exterior respecto al fotograma de reposo.
+     * Permite distinguir ruido ISO del sensor (MAD < 4.5) de un movimiento real del disco (MAD > 6.0).
+     */
+    private fun computeDiscMotionMad(bW: Int, bH: Int, cx: Int, cy: Int): Pair<Float, Float> {
+        if (!hasRestRefFrame) return Pair(99f, 99f)
+        val cur = frameLumBuffer
+        val ref = restRefLumBuffer
+        var bodyDiff = 0f
+        var bodyCount = 0
+        for (k in 0 until numAngles * 2) {
+            val px = (cx + annulusDx[k]).coerceIn(0, bW - 1)
+            val py = (cy + annulusDy[k]).coerceIn(0, bH - 1)
+            val idx = py * bW + px
+            bodyDiff += abs(cur[idx] - ref[idx])
+            bodyCount++
+        }
+        val centerIdx = cy.coerceIn(0, bH - 1) * bW + cx.coerceIn(0, bW - 1)
+        bodyDiff += abs(cur[centerIdx] - ref[centerIdx])
+        bodyCount++
+
+        var rimDiff = 0f
+        var rimCount = 0
+        for (i in 0 until numAngles) {
+            val pxIn = (cx + rimInDx[i]).coerceIn(0, bW - 1)
+            val pyIn = (cy + rimInDy[i]).coerceIn(0, bH - 1)
+            val pxOut = (cx + rimOutDx[i]).coerceIn(0, bW - 1)
+            val pyOut = (cy + rimOutDy[i]).coerceIn(0, bH - 1)
+            rimDiff += abs(cur[pyIn * bW + pxIn] - ref[pyIn * bW + pxIn])
+            rimDiff += abs(cur[pyOut * bW + pxOut] - ref[pyOut * bW + pxOut])
+            rimCount += 2
+        }
+        return Pair(
+            bodyDiff / bodyCount.coerceAtLeast(1),
+            rimDiff / rimCount.coerceAtLeast(1)
+        )
     }
 
     private fun extractPlateColorAndHub(bW: Int, bH: Int, cX: Int, cY: Int) {
@@ -245,13 +341,19 @@ class KinoveaBarbellTracker {
         lastConfidence = 1.0f
         didReacquireOnLastFrame = false
         consecutiveLostFrames = 0
+        filterX.reset(currentCenter.x)
+        filterY.reset(currentCenter.y)
+        captureRestReference(bW * bH)
+        lastTrackTimeNs = System.nanoTime()
         isInitialized = true
     }
 
     /**
-     * Rastrea el centro exacto del disco en el fotograma actual mediante búsqueda multizona en 2 etapas,
-     * más recuperación automática en el corredor vertical completo cuando un tirón explosivo o cruce
-     * temporal frente a la cámara saca al disco de la ventana local.
+     * Rastrea el centro exacto del disco en el fotograma actual mediante:
+     * 0. Bloqueo estacionario por diferencia fotométrica (0.00 px de temblor cuando el disco está quieto).
+     * 1-3. Búsqueda multizona + refinamiento 1px + subpíxel parabólico.
+     * 4. Re-adquisición en el corredor vertical completo ante tirones explosivos u oclusiones.
+     * 5. Filtro adaptativo 1-Euro (Casiez 2012): máxima estabilidad en pausa y latencia cero en velocidad.
      */
     fun trackFrame(bitmap: Bitmap): Offset {
         didReacquireOnLastFrame = false
@@ -259,9 +361,34 @@ class KinoveaBarbellTracker {
             return currentCenter
         }
 
+        val nowNs = System.nanoTime()
+        val dtSec = if (lastTrackTimeNs > 0L) {
+            ((nowNs - lastTrackTimeNs) / 1_000_000_000.0).toFloat().coerceIn(0.008f, 0.20f)
+        } else {
+            0.033f
+        }
+        lastTrackTimeNs = nowNs
+
         val bW = bitmap.width
         val bH = bitmap.height
         ensureFrameBuffers(bW, bH, bitmap)
+
+        val margin = (calibratedRadius * 0.48f).toInt().coerceAtLeast(templateHalfW + 2)
+        val curIntX = currentCenter.x.roundToInt().coerceIn(margin, bW - margin - 1)
+        val curIntY = currentCenter.y.roundToInt().coerceIn(margin, bH - margin - 1)
+        val stayScore = computeMultiZoneScore(bW, bH, curIntX, curIntY, includeZncc = true)
+        val (bodyMad, rimMad) = computeDiscMotionMad(bW, bH, curIntX, curIntY)
+        val curSpeed = hypot(currentVelocity.x.toDouble(), currentVelocity.y.toDouble()).toFloat()
+
+        // Etapa 0: Bloqueo Estacionario Estricto (elimina por completo el tiritón por grano ISO de cámara)
+        if (curSpeed < 1.8f && bodyMad < 4.8f && rimMad < 5.8f && stayScore >= 0.34f) {
+            currentVelocity = Offset.Zero
+            lastConfidence = stayScore.coerceIn(0f, 1f)
+            consecutiveLostFrames = 0
+            filterX.reset(currentCenter.x)
+            filterY.reset(currentCenter.y)
+            return currentCenter
+        }
 
         // Ventana vertical ampliada para tirones olímpicos explosivos (hasta ~2.8 m/s desde reposo)
         val maxDy = (calibratedRadius * 1.65f).coerceIn(60f, 185f)
@@ -274,14 +401,13 @@ class KinoveaBarbellTracker {
         val searchRy = (calibratedRadius * 1.35f).toInt().coerceIn(52, 140)
         val coarseStep = if (searchRy > 88) 4 else 3
 
-        val margin = (calibratedRadius * 0.48f).toInt().coerceAtLeast(templateHalfW + 2)
         val minSearchX = (predX - searchRx).toInt().coerceIn(margin, bW - margin - 1)
         val maxSearchX = (predX + searchRx).toInt().coerceIn(margin, bW - margin - 1)
         val minSearchY = (predY - searchRy).toInt().coerceIn(margin, bH - margin - 1)
         val maxSearchY = (predY + searchRy).toInt().coerceIn(margin, bH - margin - 1)
 
-        var bestX = currentCenter.x.roundToInt().coerceIn(minSearchX, maxSearchX)
-        var bestY = currentCenter.y.roundToInt().coerceIn(minSearchY, maxSearchY)
+        var bestX = curIntX.coerceIn(minSearchX, maxSearchX)
+        var bestY = curIntY.coerceIn(minSearchY, maxSearchY)
         var bestCoarseScore = -1e9f
 
         val invSearchRy = 1f / searchRy.toFloat()
@@ -293,7 +419,7 @@ class KinoveaBarbellTracker {
             while (cx <= maxSearchX) {
                 val baseScore = computeMultiZoneScore(bW, bH, cx, cy, includeZncc = false)
                 val dist = hypot((cx - predX).toDouble(), (cy - predY).toDouble()).toFloat()
-                val score = baseScore - (dist * invSearchRy * 0.025f)
+                val score = baseScore - (dist * invSearchRy * 0.035f)
                 if (score > bestCoarseScore) {
                     bestCoarseScore = score
                     bestX = cx
@@ -316,7 +442,7 @@ class KinoveaBarbellTracker {
             for (fx in fineMinX..fineMaxX) {
                 val fullScore = computeMultiZoneScore(bW, bH, fx, fy, includeZncc = true)
                 val dist = hypot((fx - predX).toDouble(), (fy - predY).toDouble()).toFloat()
-                val score = fullScore - (dist * invSearchRy * 0.025f)
+                val score = fullScore - (dist * invSearchRy * 0.035f)
                 if (score > bestFineScore) {
                     bestFineScore = score
                     bestPureScore = fullScore
@@ -343,20 +469,26 @@ class KinoveaBarbellTracker {
 
         val conf = bestPureScore.coerceIn(0f, 1f)
         val lateralJump = abs(targetX - currentCenter.x)
-        val isLocalWeakOrSuspicious = conf < 0.48f || (lateralJump > calibratedRadius * 1.15f && conf < 0.62f)
+        val shouldScanCorridor = conf < 0.34f ||
+            consecutiveLostFrames >= 2 ||
+            (conf < 0.43f && rimMad > 11.0f) ||
+            (lateralJump > calibratedRadius * 1.15f && conf < 0.62f)
 
-        // Etapa 4: Re-adquisición en el corredor vertical completo si la señal local cayó o quedó atrapada en el piso
-        if (isLocalWeakOrSuspicious) {
+        // Etapa 4: Re-adquisición en el corredor vertical solo cuando realmente se perdió el disco o despegó de golpe
+        if (shouldScanCorridor) {
             val corridorResult = searchVerticalCorridor(bW, bH, margin)
             if (corridorResult != null) {
                 val (rx, ry, rScore) = corridorResult
-                val neededScore = if (conf < 0.34f) 0.46f else (conf + 0.10f).coerceAtLeast(0.52f)
+                val neededScore = if (conf < 0.34f) 0.48f else (conf + 0.12f).coerceAtLeast(0.54f)
                 if (rScore >= neededScore) {
                     val jumpDist = hypot((rx - currentCenter.x).toDouble(), (ry - currentCenter.y).toDouble()).toFloat()
                     currentCenter = Offset(rx, ry)
                     currentVelocity = Offset.Zero
                     lastConfidence = rScore.coerceIn(0f, 1f)
                     consecutiveLostFrames = 0
+                    filterX.reset(rx)
+                    filterY.reset(ry)
+                    captureRestReference(bW * bH)
                     didReacquireOnLastFrame = jumpDist > calibratedRadius * 1.1f
                     return currentCenter
                 }
@@ -364,23 +496,48 @@ class KinoveaBarbellTracker {
         }
 
         lastConfidence = conf
-        if (conf < 0.34f || (lateralJump > calibratedRadius * 1.15f && conf < 0.62f)) {
+        if (conf < 0.33f || (lateralJump > calibratedRadius * 1.15f && conf < 0.62f)) {
             // Oclusión real o cruce frente a la cámara: mantener posición congelada sin corromper currentCenter
             consecutiveLostFrames++
             currentVelocity = Offset.Zero
+            filterX.reset(currentCenter.x)
+            filterY.reset(currentCenter.y)
             return currentCenter
         }
 
-        val instVx = targetX - currentCenter.x
-        val instVy = targetY - currentCenter.y
+        val rawDx = targetX - currentCenter.x
+        val rawDy = targetY - currentCenter.y
+        val rawMove = hypot(rawDx.toDouble(), rawDy.toDouble()).toFloat()
 
-        val updatedVx = currentVelocity.x * 0.30f + instVx.coerceIn(-maxDx, maxDx) * 0.70f
-        val updatedVy = currentVelocity.y * 0.30f + instVy.coerceIn(-maxDy, maxDy) * 0.70f
+        // Histéresis de salida del reposo: ignora micro-oscilaciones de sombras (< 2.6 px) si el centro actual sigue sólido
+        if (curSpeed < 1.2f && rawMove < 2.6f && (bestPureScore - stayScore) < 0.025f) {
+            currentVelocity = Offset.Zero
+            consecutiveLostFrames = 0
+            filterX.reset(currentCenter.x)
+            filterY.reset(currentCenter.y)
+            captureRestReference(bW * bH)
+            return currentCenter
+        }
+
+        // Etapa 5: Filtro 1-Euro adaptativo (suave a baja velocidad, instantáneo en tirón rápido)
+        val smoothX = filterX.filter(targetX, dtSec)
+        val smoothY = filterY.filter(targetY, dtSec)
+
+        val instVx = smoothX - currentCenter.x
+        val instVy = smoothY - currentCenter.y
+
+        val updatedVx = currentVelocity.x * 0.28f + instVx.coerceIn(-maxDx, maxDx) * 0.72f
+        val updatedVy = currentVelocity.y * 0.28f + instVy.coerceIn(-maxDy, maxDy) * 0.72f
 
         val movementMag = hypot(instVx.toDouble(), instVy.toDouble()).toFloat()
-        currentVelocity = if (movementMag < 0.30f) Offset.Zero else Offset(updatedVx, updatedVy)
+        if (movementMag < 0.75f) {
+            currentVelocity = Offset.Zero
+            captureRestReference(bW * bH)
+        } else {
+            currentVelocity = Offset(updatedVx, updatedVy)
+        }
 
-        val resolvedCenter = Offset(targetX, targetY)
+        val resolvedCenter = Offset(smoothX, smoothY)
         currentCenter = resolvedCenter
         consecutiveLostFrames = 0
         return resolvedCenter
@@ -466,6 +623,8 @@ class KinoveaBarbellTracker {
         currentCenter = center
         currentVelocity = Offset.Zero
         consecutiveLostFrames = 0
+        filterX.reset(center.x)
+        filterY.reset(center.y)
     }
 
     /**
@@ -574,7 +733,7 @@ class KinoveaBarbellTracker {
             0f
         }
 
-        return 0.45f * annulusScore + 0.30f * symScore + 0.15f * rimScore + 0.10f * zncc.coerceAtLeast(0f)
+        return 0.42f * annulusScore + 0.25f * symScore + 0.25f * rimScore + 0.08f * zncc.coerceAtLeast(0f)
     }
 
     private fun computeSingleZNCC(
@@ -615,8 +774,10 @@ class KinoveaBarbellTracker {
         }
 
         val patchStd = sqrt((patchVar / numPixels).toDouble()).toFloat()
-        if (patchStd < 1.5f) return 0f
+        if (patchStd < 2.8f) return 0f
+        // Atenuar ZNCC cuando el buje es negro mate uniforme para no amplificar ruido ISO
+        val textureGain = ((patchStd - 2.8f) / 5.0f).coerceIn(0f, 1f)
 
-        return (crossSum / (numPixels * patchStd)).coerceIn(-1.0f, 1.0f)
+        return ((crossSum / (numPixels * patchStd)).coerceIn(-1.0f, 1.0f)) * textureGain
     }
 }

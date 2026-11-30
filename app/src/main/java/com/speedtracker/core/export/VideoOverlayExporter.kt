@@ -315,6 +315,59 @@ object VideoOverlayExporter {
         val seriesEndMs = smoothedKinematics.lastOrNull()?.timestampMs ?: 1000L
         val totalSeriesDurationMs = (seriesEndMs - seriesStartMs).coerceAtLeast(300L)
 
+        // Detectar cada pico de repetición en la línea de tiempo para mostrar el número grande sobre la telemetría
+        data class RepLatchEvent(val repNumber: Int, val startMs: Long, val peakMs: Long, val endMs: Long, val peakVel: Double)
+        val detectedRepLatches = ArrayList<RepLatchEvent>()
+        run {
+            var inRep = false
+            var rStart = 0L
+            var rPeakMs = 0L
+            var rPeakV = 0.0
+            var sampleCount = 0
+            for (pt in effectivePoints) {
+                val active = pt.isConcentric || pt.velocityMps >= 0.24
+                if (active) {
+                    if (!inRep) {
+                        inRep = true
+                        rStart = pt.timestampMs
+                        rPeakMs = pt.timestampMs
+                        rPeakV = pt.velocityMps
+                        sampleCount = 0
+                    }
+                    sampleCount++
+                    if (pt.velocityMps >= rPeakV) {
+                        rPeakV = pt.velocityMps
+                        rPeakMs = pt.timestampMs
+                    }
+                } else if (inRep) {
+                    inRep = false
+                    if ((pt.timestampMs - rStart) >= 130L && rPeakV >= 0.28 && sampleCount >= 3) {
+                        detectedRepLatches.add(
+                            RepLatchEvent(
+                                repNumber = detectedRepLatches.size + 1,
+                                startMs = rStart,
+                                peakMs = rPeakMs,
+                                endMs = pt.timestampMs,
+                                peakVel = rPeakV
+                            )
+                        )
+                    }
+                }
+            }
+            if (inRep && rPeakV >= 0.28 && sampleCount >= 3) {
+                val lastT = effectivePoints.lastOrNull()?.timestampMs ?: rPeakMs
+                detectedRepLatches.add(
+                    RepLatchEvent(
+                        repNumber = detectedRepLatches.size + 1,
+                        startMs = rStart,
+                        peakMs = rPeakMs,
+                        endMs = lastT,
+                        peakVel = rPeakV
+                    )
+                )
+            }
+        }
+
         // Crear TextureOverlay de alto rendimiento con GPU texture reuse (cero memory churn / sin OOM)
         val overlay = object : TextureOverlay() {
             private var frameW = 1080
@@ -751,7 +804,7 @@ object VideoOverlayExporter {
                     y = rowY
                 )
 
-                // 6. Gráfica Cinemática Dinámica en el Fondo del Video (Velocidad & Aceleración con Marcador de Velocidad Pico)
+                // 6. Gráfica Cinemática Dinámica en el Fondo del Video + Número Grande de Velocidad justo arriba de la Telemetría
                 if (smoothedKinematics.size >= 2) {
                     val gMarginX = 24f * density
                     val gW = frameW - (gMarginX * 2f)
@@ -759,6 +812,98 @@ object VideoOverlayExporter {
                     val gBottom = frameH - 30f * density
                     val gTop = gBottom - gH
                     val gRect = RectF(gMarginX, gTop, gMarginX + gW, gBottom)
+
+                    val curSample = smoothedKinematics.filter { it.timestampMs <= currentMs }.lastOrNull() ?: smoothedKinematics.first()
+
+                    // ── NÚMERO GRANDE DE VELOCIDAD JUSTO ARRIBA DE LA TELEMETRÍA ──
+                    if (mode == "VBT") {
+                        val activeRep = detectedRepLatches.find { currentMs in it.startMs..it.endMs }
+                        val lastCompletedRep = detectedRepLatches.lastOrNull { it.endMs <= currentMs }
+                        val displayVel: Double
+                        val repBadgeLabel: String
+                        if (activeRep != null) {
+                            // Subiendo en vivo durante la repetición hasta alcanzar su pico
+                            val liveClimb = effectivePoints
+                                .filter { it.timestampMs in activeRep.startMs..currentMs }
+                                .maxOfOrNull { it.velocityMps } ?: curSample.velocityMps
+                            displayVel = maxOf(curSample.velocityMps, liveClimb)
+                            repBadgeLabel = "REP ${activeRep.repNumber} • EN VIVO"
+                        } else if (lastCompletedRep != null) {
+                            displayVel = lastCompletedRep.peakVel
+                            repBadgeLabel = "REP ${lastCompletedRep.repNumber} • VP"
+                        } else {
+                            displayVel = curSample.velocityMps
+                            repBadgeLabel = "VELOCIDAD"
+                        }
+
+                        val bigNumStr = String.format(Locale.US, "%.2f", displayVel)
+                        val unitStr = "m/s"
+
+                        val bigNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = when {
+                                displayVel >= 1.10 -> Color.parseColor("#00FFCC")
+                                displayVel >= 0.55 -> Color.parseColor("#38BDF8")
+                                displayVel > 0.05 -> Color.parseColor("#FFD600")
+                                else -> Color.parseColor("#E2E8F0")
+                            }
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            textSize = 68f * density
+                            setShadowLayer(8f * density, 0f, 2f * density, Color.argb(200, 0, 0, 0))
+                        }
+                        val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.WHITE
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            textSize = 26f * density
+                        }
+                        val tagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.parseColor("#00FFCC")
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            textSize = 18f * density
+                        }
+
+                        val numW = bigNumPaint.measureText(bigNumStr)
+                        val unitW = unitPaint.measureText(unitStr)
+                        val tagW = tagPaint.measureText(repBadgeLabel)
+
+                        val boxPadX = 24f * density
+                        val boxH = 82f * density
+                        val boxW = (numW + 10f * density + unitW + 24f * density + tagW + boxPadX * 2f).coerceAtMost(gW)
+                        val boxLeft = gMarginX + (gW - boxW) / 2f
+                        val boxBottom = gTop - 10f * density
+                        val boxTop = boxBottom - boxH
+                        val bigVelRect = RectF(boxLeft, boxTop, boxLeft + boxW, boxBottom)
+
+                        val bigBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            style = Paint.Style.FILL
+                            color = Color.argb(228, 12, 17, 26)
+                        }
+                        val bigBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            style = Paint.Style.STROKE
+                            strokeWidth = 2.4f * density
+                            color = Color.parseColor("#9900FFCC")
+                        }
+                        canvas.drawRoundRect(bigVelRect, 20f * density, 20f * density, bigBgPaint)
+                        canvas.drawRoundRect(bigVelRect, 20f * density, 20f * density, bigBorderPaint)
+
+                        val textBaseY = boxBottom - 18f * density
+                        val startX = boxLeft + boxPadX
+                        canvas.drawText(bigNumStr, startX, textBaseY, bigNumPaint)
+                        canvas.drawText(unitStr, startX + numW + 8f * density, textBaseY - 4f * density, unitPaint)
+
+                        // Pastilla de repetición a la derecha dentro de la cápsula
+                        val pillPadH = 12f * density
+                        val pillW = tagW + pillPadH * 2f
+                        val pillH = 30f * density
+                        val pillLeft = bigVelRect.right - boxPadX - pillW + 6f * density
+                        val pillTop = boxTop + (boxH - pillH) / 2f
+                        val pillRect = RectF(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH)
+                        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            style = Paint.Style.FILL
+                            color = Color.argb(48, 0, 255, 204)
+                        }
+                        canvas.drawRoundRect(pillRect, 10f * density, 10f * density, pillBg)
+                        canvas.drawText(repBadgeLabel, pillLeft + pillPadH, pillTop + 21f * density, tagPaint)
+                    }
 
                     // Fondo Obsidian semitransparente
                     canvas.drawRoundRect(gRect, 18f * density, 18f * density, hudCardPaint)
@@ -791,7 +936,6 @@ object VideoOverlayExporter {
                     canvas.drawText(accLegend, accLegX, legY, legendPaint)
 
                     // Métrica instantánea actual a la derecha
-                    val curSample = smoothedKinematics.filter { it.timestampMs <= currentMs }.lastOrNull() ?: smoothedKinematics.first()
                     val liveMetricText = "V: ${String.format(Locale.US, "%.2f", curSample.velocityMps)} m/s | A: ${String.format(Locale.US, "%+.1f", curSample.accelerationMps2)} m/s²"
                     val liveValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.WHITE
@@ -1026,6 +1170,7 @@ object VideoOverlayExporter {
 
             val transformer = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         if (!isResumed) {

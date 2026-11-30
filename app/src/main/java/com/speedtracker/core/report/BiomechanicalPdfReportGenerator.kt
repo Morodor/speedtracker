@@ -133,7 +133,10 @@ object BiomechanicalPdfReportGenerator {
         isDarkTheme: Boolean = true,
         coachName: String = "",
         isPro: Boolean = false,
-        rotateKeyframesDegrees: Int = 0
+        rotateKeyframesDegrees: Int = 0,
+        sourceFrameWidth: Int? = null,
+        sourceFrameHeight: Int? = null,
+        calibratedPlateRadius: Float? = null
     ): File = withContext(Dispatchers.IO) {
         val pdfDocument = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // A4 estándar
@@ -214,25 +217,25 @@ object BiomechanicalPdfReportGenerator {
         // 2. Encabezado Superior (Barra oscura moderna con acentos neón)
         paint.color = if (isDarkTheme) Color.parseColor("#111827") else Color.parseColor("#0F172A")
         paint.style = Paint.Style.FILL
-        val headerRect = RectF(20f, 20f, 575f, 80f)
+        val headerRect = RectF(20f, 18f, 575f, 71f)
         canvas.drawRoundRect(headerRect, 8f, 8f, paint)
 
         // Título del Encabezado
         textPaint.color = Color.parseColor("#00FFCC")
-        textPaint.textSize = 14f
+        textPaint.textSize = 13.5f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("⚡ VBTLAB • VELOCIDAD Y TÉCNICA", 36f, 46f, textPaint)
+        canvas.drawText("⚡ VBTLAB • VELOCIDAD Y TÉCNICA", 34f, 41f, textPaint)
 
         // Subtítulo
         textPaint.color = Color.WHITE
-        textPaint.textSize = 9.5f
+        textPaint.textSize = 9.0f
         textPaint.typeface = Typeface.DEFAULT
         val headerSub = if (isMultiRepOrComplex) {
             "INFORME VBT • SERIE MULTI-REP / ANÁLISIS DE COMPLEX (${finalReps.size} REPETICIONES)"
         } else {
             "INFORME OFICIAL DE RENDIMIENTO Y ANÁLISIS CINEMÁTICO VBT"
         }
-        canvas.drawText(headerSub, 36f, 65f, textPaint)
+        canvas.drawText(headerSub, 34f, 59f, textPaint)
 
         // Fecha de emisión (y Entrenador en versión Pro) a la derecha
         val sdf = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
@@ -243,23 +246,23 @@ object BiomechanicalPdfReportGenerator {
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             val coachLabel = "Entrenador: $coachName"
             val coachW = textPaint.measureText(coachLabel)
-            canvas.drawText(coachLabel, 559f - coachW, 43f, textPaint)
+            canvas.drawText(coachLabel, 559f - coachW, 39f, textPaint)
 
             textPaint.color = Color.parseColor("#94A3B8")
             textPaint.textSize = 8.5f
             textPaint.typeface = Typeface.DEFAULT
             val dateWidth = textPaint.measureText(dateString)
-            canvas.drawText(dateString, 559f - dateWidth, 60f, textPaint)
+            canvas.drawText(dateString, 559f - dateWidth, 56f, textPaint)
         } else {
             textPaint.color = Color.parseColor("#94A3B8")
             textPaint.textSize = 8.5f
             val dateWidth = textPaint.measureText(dateString)
-            canvas.drawText(dateString, 559f - dateWidth, 55f, textPaint)
+            canvas.drawText(dateString, 559f - dateWidth, 50f, textPaint)
         }
 
         // 3. Ficha de Datos del Atleta y Levantamiento
         paint.color = athleteCardBgColor
-        val athleteCard = RectF(20f, 86f, 575f, 134f)
+        val athleteCard = RectF(20f, 76f, 575f, 121f)
         canvas.drawRoundRect(athleteCard, 6f, 6f, paint)
         paint.color = borderColor
         paint.style = Paint.Style.STROKE
@@ -269,24 +272,24 @@ object BiomechanicalPdfReportGenerator {
 
         // Columna 1: Atleta
         textPaint.color = subTextColor
-        textPaint.textSize = 8f
-        canvas.drawText("ATLETA", 32f, 101f, textPaint)
+        textPaint.textSize = 7.8f
+        canvas.drawText("ATLETA", 32f, 90f, textPaint)
         textPaint.color = primaryTextColor
-        textPaint.textSize = 10.5f
+        textPaint.textSize = 10.2f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText(athleteName, 32f, 116f, textPaint)
+        canvas.drawText(athleteName, 32f, 104f, textPaint)
         textPaint.color = labelTextColor
-        textPaint.textSize = 8.5f
+        textPaint.textSize = 8.2f
         textPaint.typeface = Typeface.DEFAULT
-        canvas.drawText("Peso corporal: ${String.format(Locale.US, "%.1f", athleteWeightKg)} kg", 32f, 127f, textPaint)
+        canvas.drawText("Peso corporal: ${String.format(Locale.US, "%.1f", athleteWeightKg)} kg", 32f, 115f, textPaint)
 
         // Columna 2: Ejercicio (Auto-ajuste de fuente para nombres largos o complexes sin invadir Columna 3)
         textPaint.color = subTextColor
-        textPaint.textSize = 8f
-        canvas.drawText(if (exerciseSequenceNames.size > 1) "SECUENCIA COMPLEX (${exerciseSequenceNames.size} EJERCICIOS)" else "EJERCICIO / MODALIDAD", 215f, 101f, textPaint)
+        textPaint.textSize = 7.8f
+        canvas.drawText(if (exerciseSequenceNames.size > 1) "SECUENCIA COMPLEX (${exerciseSequenceNames.size} EJERCICIOS)" else "EJERCICIO / MODALIDAD", 215f, 90f, textPaint)
         textPaint.color = primaryTextColor
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        var exFontSize = 10.2f
+        var exFontSize = 10.0f
         textPaint.textSize = exFontSize
         while (textPaint.measureText(exerciseName) > 190f && exFontSize > 7.2f) {
             exFontSize -= 0.4f
@@ -299,39 +302,42 @@ object BiomechanicalPdfReportGenerator {
             }
             "$cut..."
         } else exerciseName
-        canvas.drawText(fittedExerciseName, 215f, 116f, textPaint)
+        canvas.drawText(fittedExerciseName, 215f, 104f, textPaint)
         textPaint.color = labelTextColor
-        textPaint.textSize = 8.2f
+        textPaint.textSize = 8.0f
         textPaint.typeface = Typeface.DEFAULT
         val famSub = "Umbral MVT: ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $exerciseFamily"
-        canvas.drawText(famSub, 215f, 127f, textPaint)
+        canvas.drawText(famSub, 215f, 115f, textPaint)
 
         // Columna 3: Carga y Fatiga
         textPaint.color = subTextColor
-        textPaint.textSize = 8f
-        canvas.drawText(if (isMultiRepOrComplex) "CARGA & SERIE" else "CARGA EVALUADA", 415f, 101f, textPaint)
+        textPaint.textSize = 7.8f
+        canvas.drawText(if (isMultiRepOrComplex) "CARGA & SERIE" else "CARGA EVALUADA", 415f, 90f, textPaint)
         textPaint.color = accentHighlightColor
-        textPaint.textSize = 12f
+        textPaint.textSize = 11.5f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         val loadTitle = if (isMultiRepOrComplex) "${loadKg.toInt()} kg (${finalReps.size} reps)" else "${loadKg.toInt()} kg"
-        canvas.drawText(loadTitle, 415f, 116f, textPaint)
+        canvas.drawText(loadTitle, 415f, 104f, textPaint)
         textPaint.color = labelTextColor
-        textPaint.textSize = 8.5f
+        textPaint.textSize = 8.2f
         textPaint.typeface = Typeface.DEFAULT
         val loadSub = if (isMultiRepOrComplex) {
             "Fatiga: -${String.format(Locale.US, "%.1f", maxVelocityLoss)}% • 1RM: ${estimatedOneRM.toInt()} kg"
         } else {
             "1RM Est: ${estimatedOneRM.toInt()} kg (~${pctOneRM.toInt()}%)"
         }
-        canvas.drawText(loadSub, 415f, 127f, textPaint)
+        canvas.drawText(loadSub, 415f, 115f, textPaint)
 
-        // 4. Extracción de Precisión (OPTION_CLOSEST) y Dibujo de 4 Fotogramas Biomecánicos Clave (verticales altos, disco completo)
+        // 4. Extracción de Precisión (OPTION_CLOSEST) y Dibujo de 4 Fotogramas Biomecánicos Clave (más altos + margen superior garantizado para disco completo)
         val frameCount = 4
         val frameGap = 6f
         val frameWidth = (555f - (frameCount - 1) * frameGap) / frameCount // 134.25f
-        val frameHeight = 192f
-        val frameY = 155f
-        val targetAspect = frameWidth / frameHeight
+        val frameHeight = 208f
+        val frameY = 136f
+        val headerBandH = 14f
+        val footerBandH = 14f
+        val innerImgHeight = frameHeight - headerBandH - footerBandH // 180f limpios sin cintillos encima del disco
+        val targetAspect = (frameWidth - 2f) / innerImgHeight
 
         data class KeyframeSpec(
             val title: String,
@@ -483,7 +489,10 @@ object BiomechanicalPdfReportGenerator {
                             startIndex = keyframeSpecs.firstOrNull()?.pointIndex ?: 0,
                             accentColor = spec.accentColor,
                             targetAspect = targetAspect,
-                            maxDimPx = 560
+                            sourceFrameWidth = sourceFrameWidth,
+                            sourceFrameHeight = sourceFrameHeight,
+                            calibratedPlateRadius = calibratedPlateRadius,
+                            maxDimPx = 620
                         )
                     )
                 }
@@ -496,65 +505,70 @@ object BiomechanicalPdfReportGenerator {
 
         // Título de la Franja Visual
         textPaint.color = sectionTitleColor
-        textPaint.textSize = 9.5f
+        textPaint.textSize = 9.2f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("SECUENCIA CINEMÁTICA DE PRECISIÓN (FOTOGRAMAS EXACTOS & TRAYECTORIA)", 24f, 149f, textPaint)
+        canvas.drawText("SECUENCIA CINEMÁTICA DE PRECISIÓN (FOTOGRAMAS EXACTOS & TRAYECTORIA)", 24f, 131f, textPaint)
 
         for (i in 0 until frameCount) {
             val spec = keyframeSpecs[i]
             val fx = 20f + i * (frameWidth + frameGap)
             val frameRect = RectF(fx, frameY, fx + frameWidth, frameY + frameHeight)
 
-            paint.color = Color.parseColor("#0F172A")
+            paint.color = Color.parseColor("#0B111C")
             canvas.drawRoundRect(frameRect, 4f, 4f, paint)
+
+            val imgTop = frameY + headerBandH
+            val imgBottom = frameY + frameHeight - footerBandH
+            val innerW = frameWidth - 2f
+            val innerH = (imgBottom - imgTop).coerceAtLeast(10f)
 
             if (i < frameBitmaps.size) {
                 val bmp = frameBitmaps[i]
                 val srcRect = Rect(0, 0, bmp.width, bmp.height)
-                val innerW = frameWidth - 2f
-                val innerH = frameHeight - 2f
                 val bmpAspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
                 val boxAspect = innerW / innerH
                 val dstRect = if (bmpAspect < boxAspect) {
                     val fitW = innerH * bmpAspect
                     val padX = (innerW - fitW) / 2f
-                    RectF(fx + 1f + padX, frameY + 1f, fx + 1f + padX + fitW, frameY + 1f + innerH)
+                    RectF(fx + 1f + padX, imgTop, fx + 1f + padX + fitW, imgBottom)
                 } else {
-                    RectF(fx + 1f, frameY + 1f, fx + frameWidth - 1f, frameY + frameHeight - 1f)
+                    val fitH = innerW / bmpAspect
+                    val padY = (innerH - fitH) / 2f
+                    RectF(fx + 1f, imgTop + padY, fx + frameWidth - 1f, imgTop + padY + fitH)
                 }
                 paint.isFilterBitmap = true
                 canvas.drawBitmap(bmp, srcRect, dstRect, paint)
             }
 
-            // Cintillo superior translúcido con tiempo relativo (+0.XXs) y métrica instantánea
-            paint.color = Color.parseColor("#BF0F172A")
-            val topBarRect = RectF(fx + 1f, frameY + 1f, fx + frameWidth - 1f, frameY + 15f)
+            // Cintillo superior FUERA de la imagen para no tapar jamás el borde superior del disco
+            paint.color = Color.parseColor("#111827")
+            val topBarRect = RectF(fx + 1f, frameY + 1f, fx + frameWidth - 1f, imgTop)
             canvas.drawRect(topBarRect, paint)
 
             textPaint.color = Color.parseColor("#E2E8F0")
-            textPaint.textSize = 7f
+            textPaint.textSize = 6.9f
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             val timeStr = String.format(Locale.US, "+%.2fs", spec.relTimeSec)
-            canvas.drawText(timeStr, fx + 4f, frameY + 10.5f, textPaint)
+            canvas.drawText(timeStr, fx + 4f, frameY + 10.2f, textPaint)
 
             textPaint.color = spec.accentColor
-            textPaint.textSize = 7.2f
+            textPaint.textSize = 7.1f
             val mW = textPaint.measureText(spec.metricBadge)
-            canvas.drawText(spec.metricBadge, fx + frameWidth - mW - 4f, frameY + 10.5f, textPaint)
+            canvas.drawText(spec.metricBadge, fx + frameWidth - mW - 4f, frameY + 10.2f, textPaint)
 
-            // Cintillo inferior con el nombre de la fase biomecánica
-            paint.color = Color.parseColor("#D90F172A")
-            val labelRect = RectF(fx + 1f, frameY + frameHeight - 15f, fx + frameWidth - 1f, frameY + frameHeight - 1f)
+            // Cintillo inferior FUERA de la imagen con el nombre de la fase biomecánica
+            paint.color = Color.parseColor("#111827")
+            val labelRect = RectF(fx + 1f, imgBottom, fx + frameWidth - 1f, frameY + frameHeight - 1f)
             canvas.drawRect(labelRect, paint)
 
             // Indicador lateral de color de fase
             paint.color = spec.accentColor
-            canvas.drawRect(RectF(fx + 1f, frameY + frameHeight - 15f, fx + 4f, frameY + frameHeight - 1f), paint)
+            canvas.drawRect(RectF(fx + 1f, imgBottom, fx + 4f, frameY + frameHeight - 1f), paint)
 
             textPaint.color = Color.WHITE
-            textPaint.textSize = 7.3f
+            textPaint.textSize = 7.2f
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            canvas.drawText(spec.title, fx + 7f, frameY + frameHeight - 4.5f, textPaint)
+            canvas.drawText(spec.title, fx + 7f, frameY + frameHeight - 4.2f, textPaint)
 
             // Borde exterior con acento de fase
             paint.color = spec.accentColor
@@ -565,9 +579,9 @@ object BiomechanicalPdfReportGenerator {
         }
 
         // 5. Tabla de Métricas Biomecánicas (2 Columnas x 5 Filas)
-        val tableTop = 360f
+        val tableTop = 355f
         textPaint.color = sectionTitleColor
-        textPaint.textSize = 9.5f
+        textPaint.textSize = 9.2f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         val metricsHeader = if (isMultiRepOrComplex) "MÉTRICAS CINEMÁTICAS (MEJOR REPETICIÓN / PICO DEL SET)" else "MÉTRICAS CINEMÁTICAS & DINÁMICAS REGISTRADAS"
         canvas.drawText(metricsHeader, 24f, tableTop, textPaint)
@@ -588,9 +602,9 @@ object BiomechanicalPdfReportGenerator {
             Triple("Desvío de Barra (Drift)", if (horizontalDeviationCm != null) "${String.format(Locale.US, "%.1f", horizontalDeviationCm)} cm" else "-- cm", if ((horizontalDeviationCm ?: 0.0) <= 12.0) "Trayectoria vertical óptima y limpia" else "Desvío horizontal hacia adelante")
         )
 
-        val rowHeight = 23f
+        val rowHeight = 20.5f
         val colWidth = 270f
-        val startY = tableTop + 6f
+        val startY = tableTop + 5f
 
         // Dibujar Columna Izquierda
         for (row in 0 until 5) {
@@ -756,9 +770,9 @@ object BiomechanicalPdfReportGenerator {
 
         // 7. Tarjeta de Interpretación Biomecánica & Recomendaciones Técnicas
         val hasTelemetryChart = trackingPoints.size >= 3
-        val chartReservedHeight = if (hasTelemetryChart) 114f else 0f
+        val chartReservedHeight = if (hasTelemetryChart) 148f else 0f
         val interpTop = nextSectionY
-        val interpBottomLimit = if (hasTelemetryChart) (812f - chartReservedHeight - 8f) else 812f
+        val interpBottomLimit = if (hasTelemetryChart) (814f - chartReservedHeight - 6f) else 812f
         val interpRect = RectF(20f, interpTop, 575f, interpBottomLimit)
         paint.color = Color.parseColor("#0F172A")
         paint.style = Paint.Style.FILL
@@ -769,14 +783,16 @@ object BiomechanicalPdfReportGenerator {
         canvas.drawRoundRect(interpRect, 8f, 8f, paint)
         paint.style = Paint.Style.FILL
 
+        val isCompactInterp = (interpBottomLimit - interpTop) < 152f
+
         // Título de la tarjeta y línea divisoria
         textPaint.color = Color.parseColor("#00FFCC")
-        textPaint.textSize = 9.5f
+        textPaint.textSize = if (isCompactInterp) 8.8f else 9.5f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("⚡ INTERPRETACIÓN BIOMECÁNICA & RECOMENDACIONES TÉCNICAS", 34f, interpTop + 17f, textPaint)
+        canvas.drawText("⚡ INTERPRETACIÓN BIOMECÁNICA & RECOMENDACIONES TÉCNICAS", 34f, interpTop + 15f, textPaint)
 
         paint.color = Color.parseColor("#334155")
-        canvas.drawLine(34f, interpTop + 23f, 561f, interpTop + 23f, paint)
+        canvas.drawLine(34f, interpTop + 20f, 561f, interpTop + 20f, paint)
 
         val eval = evaluateLift(
             peakVelocity = peakVelocity,
@@ -794,16 +810,16 @@ object BiomechanicalPdfReportGenerator {
 
         val marginX = 34f
         val contentW = 527f
-        var curY = interpTop + 33f
+        var curY = interpTop + (if (isCompactInterp) 28f else 30f)
 
         // Barra Visual de Reserva de Velocidad sobre el Umbral MVT Oficial del Ejercicio
         val speedReserve = (peakVelocity - effectiveMvt).coerceAtLeast(0.0)
-        val gaugeRect = RectF(marginX, curY - 5f, 561f, curY + 15f)
+        val gaugeRect = RectF(marginX, curY - 5f, 561f, curY + 13f)
         paint.color = Color.parseColor("#1E293B")
         canvas.drawRoundRect(gaugeRect, 4f, 4f, paint)
 
         val fillFrac = ((peakVelocity / (effectiveMvt * 2.4)).toFloat()).coerceIn(0.12f, 1f)
-        val fillRect = RectF(marginX, curY - 5f, marginX + contentW * fillFrac, curY + 15f)
+        val fillRect = RectF(marginX, curY - 5f, marginX + contentW * fillFrac, curY + 13f)
         paint.color = if (speedReserve >= 0.45) Color.parseColor("#2600FFCC") else Color.parseColor("#26F59E0B")
         canvas.drawRoundRect(fillRect, 4f, 4f, paint)
 
@@ -814,7 +830,7 @@ object BiomechanicalPdfReportGenerator {
         paint.style = Paint.Style.FILL
 
         textPaint.color = Color.parseColor("#00FFCC")
-        textPaint.textSize = 7.4f
+        textPaint.textSize = 7.3f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         val mvtBarText = String.format(
             Locale.US,
@@ -823,83 +839,87 @@ object BiomechanicalPdfReportGenerator {
             effectiveMvt,
             speedReserve
         )
-        canvas.drawText(mvtBarText, marginX + 8f, curY + 7.5f, textPaint)
-        curY += 27f
+        canvas.drawText(mvtBarText, marginX + 8f, curY + 6.8f, textPaint)
+        curY += if (isCompactInterp) 21f else 24f
 
         // Bloque 1: Zona de Velocidad y Potencia
         textPaint.color = Color.parseColor("#00E5FF")
-        textPaint.textSize = 8.2f
+        textPaint.textSize = if (isCompactInterp) 7.8f else 8.2f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         canvas.drawText("• ZONA CINEMÁTICA: ${eval.velocityZoneTag}", marginX, curY, textPaint)
-        curY += 11f
+        curY += if (isCompactInterp) 9.5f else 10.5f
 
         textPaint.color = Color.parseColor("#E2E8F0")
-        textPaint.textSize = 7.8f
+        textPaint.textSize = if (isCompactInterp) 7.3f else 7.7f
         textPaint.typeface = Typeface.DEFAULT
-        curY = drawWrappedParagraph(canvas, eval.velocityZoneDetail, marginX + 8f, curY, contentW - 10f, 10f, textPaint)
+        curY = drawWrappedParagraph(canvas, eval.velocityZoneDetail, marginX + 8f, curY, contentW - 10f, if (isCompactInterp) 9f else 9.8f, textPaint)
 
         textPaint.color = Color.parseColor("#94A3B8")
-        textPaint.textSize = 7.2f
+        textPaint.textSize = 7.0f
         val potLine = "Potencia relativa: ${String.format(Locale.US, "%.1f", relativeWattsPerKg)} W/kg  |  Fuerza pico: ${peakForceN.toInt()} N  |  Trabajo: ${workJoules.toInt()} J"
-        canvas.drawText(potLine, marginX + 8f, curY + 2f, textPaint)
-        curY += 13f
+        canvas.drawText(potLine, marginX + 8f, curY + 1.5f, textPaint)
+        curY += if (isCompactInterp) 10.5f else 12f
 
         // Bloque 2: Fatiga Intraserie / Dinámica del Complex o Trayectoria
         val block2Title = if (isMultiRepOrComplex) "• DINÁMICA DE SERIE & FATIGA: ${eval.fatigueTag ?: "PERFIL DE PÉRDIDA DE VELOCIDAD"}" else "• CONTROL TÉCNICO: ${eval.driftTag}"
         textPaint.color = Color.parseColor("#FFD600")
-        textPaint.textSize = 8.2f
+        textPaint.textSize = if (isCompactInterp) 7.8f else 8.2f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         canvas.drawText(block2Title, marginX, curY, textPaint)
-        curY += 11f
+        curY += if (isCompactInterp) 9.5f else 10.5f
 
         textPaint.color = Color.parseColor("#E2E8F0")
-        textPaint.textSize = 7.8f
+        textPaint.textSize = if (isCompactInterp) 7.3f else 7.7f
         textPaint.typeface = Typeface.DEFAULT
         val block2Detail = if (isMultiRepOrComplex && eval.fatigueDetail != null) eval.fatigueDetail else eval.driftDetail
-        curY = drawWrappedParagraph(canvas, block2Detail, marginX + 8f, curY, contentW - 10f, 10f, textPaint)
+        curY = drawWrappedParagraph(canvas, block2Detail, marginX + 8f, curY, contentW - 10f, if (isCompactInterp) 9f else 9.8f, textPaint)
 
         textPaint.color = Color.parseColor("#94A3B8")
-        textPaint.textSize = 7.2f
+        textPaint.textSize = 7.0f
         val block2Sub = if (isMultiRepOrComplex) {
             "Control de barra: ${eval.driftTag} | Desvío: ${if (horizontalDeviationCm != null) "${String.format(Locale.US, "%.1f", horizontalDeviationCm)} cm" else "-- cm"}"
         } else {
             eval.rfdDetail
         }
-        canvas.drawText(block2Sub, marginX + 8f, curY + 2f, textPaint)
-        curY += 13f
+        canvas.drawText(block2Sub, marginX + 8f, curY + 1.5f, textPaint)
+        curY += if (isCompactInterp) 10f else 11.5f
 
-        // Bloque 3: Caja de Prescripción de Carga Práctica para la Próxima Serie (Caja dinámica con auto-medición estricta)
+        // Bloque 3: Caja de Prescripción de Carga Práctica para la Próxima Serie
         val recBoxTop = curY
-        textPaint.color = Color.parseColor("#F8FAFC")
-        textPaint.textSize = 7.6f
-        textPaint.typeface = Typeface.DEFAULT
-        val estimatedRecLines = estimateWrappedLines(eval.loadRecommendation, contentW - 18f, textPaint)
-        val recBoxHeight = (20f + estimatedRecLines * 10.5f + 8f).coerceAtLeast(36f).coerceAtMost((interpBottomLimit - recBoxTop - 6f).coerceAtLeast(32f))
+        if (interpBottomLimit - recBoxTop >= 26f) {
+            textPaint.color = Color.parseColor("#F8FAFC")
+            textPaint.textSize = if (isCompactInterp) 7.1f else 7.5f
+            textPaint.typeface = Typeface.DEFAULT
+            val estimatedRecLines = estimateWrappedLines(eval.loadRecommendation, contentW - 18f, textPaint)
+            val recBoxHeight = (18f + estimatedRecLines * 9.5f + 6f)
+                .coerceAtLeast(28f)
+                .coerceAtMost((interpBottomLimit - recBoxTop - 4f).coerceAtLeast(26f))
 
-        val recBox = RectF(marginX, recBoxTop, 561f, recBoxTop + recBoxHeight)
-        paint.color = Color.parseColor("#1E293B")
-        paint.style = Paint.Style.FILL
-        canvas.drawRoundRect(recBox, 5f, 5f, paint)
-        paint.color = Color.parseColor("#00FFCC")
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 0.8f
-        canvas.drawRoundRect(recBox, 5f, 5f, paint)
-        paint.style = Paint.Style.FILL
+            val recBox = RectF(marginX, recBoxTop, 561f, recBoxTop + recBoxHeight)
+            paint.color = Color.parseColor("#1E293B")
+            paint.style = Paint.Style.FILL
+            canvas.drawRoundRect(recBox, 5f, 5f, paint)
+            paint.color = Color.parseColor("#00FFCC")
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 0.8f
+            canvas.drawRoundRect(recBox, 5f, 5f, paint)
+            paint.style = Paint.Style.FILL
 
-        textPaint.color = Color.parseColor("#00FFCC")
-        textPaint.textSize = 7.8f
-        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("🎯 PRESCRIPCIÓN PARA LA SIGUIENTE SERIE:", marginX + 8f, recBoxTop + 12f, textPaint)
+            textPaint.color = Color.parseColor("#00FFCC")
+            textPaint.textSize = if (isCompactInterp) 7.4f else 7.8f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            canvas.drawText("🎯 PRESCRIPCIÓN PARA LA SIGUIENTE SERIE:", marginX + 8f, recBoxTop + 11f, textPaint)
 
-        textPaint.color = Color.parseColor("#F8FAFC")
-        textPaint.textSize = 7.5f
-        textPaint.typeface = Typeface.DEFAULT
-        drawWrappedParagraph(canvas, eval.loadRecommendation, marginX + 8f, recBoxTop + 23f, contentW - 18f, 10f, textPaint)
+            textPaint.color = Color.parseColor("#F8FAFC")
+            textPaint.textSize = if (isCompactInterp) 7.0f else 7.4f
+            textPaint.typeface = Typeface.DEFAULT
+            drawWrappedParagraph(canvas, eval.loadRecommendation, marginX + 8f, recBoxTop + 21f, contentW - 18f, 9.2f, textPaint)
+        }
 
-        // 7B. Gráfico de Telemetría Cinemática (Velocidad m/s & Aceleración m/s²) en todos los informes con registro
+        // 7B. Gráfico de Telemetría Cinemática + Comparativa de Velocidades de Cada Pico debajo de la Telemetría
         if (hasTelemetryChart) {
-            val chartTop = interpBottomLimit + 8f
-            val chartBottom = 812f
+            val chartTop = interpBottomLimit + 6f
+            val chartBottom = 814f
             val chartRect = RectF(20f, chartTop, 575f, chartBottom)
             paint.color = Color.parseColor("#0F172A")
             paint.style = Paint.Style.FILL
@@ -911,21 +931,88 @@ object BiomechanicalPdfReportGenerator {
             paint.style = Paint.Style.FILL
 
             textPaint.color = Color.parseColor("#00FFCC")
-            textPaint.textSize = 8.5f
+            textPaint.textSize = 8.4f
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            canvas.drawText("📈 TELEMETRÍA CINEMÁTICA • CURVA DE VELOCIDAD (m/s) & ACELERACIÓN", 32f, chartTop + 15f, textPaint)
+            canvas.drawText("📈 TELEMETRÍA CINEMÁTICA • CURVA DE VELOCIDAD (m/s) & ACELERACIÓN", 32f, chartTop + 14f, textPaint)
 
             // Leyenda derecha
             textPaint.textSize = 7.2f
             textPaint.color = Color.parseColor("#00FFCC")
-            canvas.drawText("● Vel (m/s)", 420f, chartTop + 15f, textPaint)
+            canvas.drawText("● Vel (m/s)", 420f, chartTop + 14f, textPaint)
             textPaint.color = Color.parseColor("#FF9800")
-            canvas.drawText("● Acel (m/s²)", 480f, chartTop + 15f, textPaint)
+            canvas.drawText("● Acel (m/s²)", 480f, chartTop + 14f, textPaint)
 
-            val pLeft = 52f
-            val pRight = 558f
-            val pTop = chartTop + 24f
-            val pBottom = chartBottom - 16f
+            // Extraer todos los picos reales de la curva (y cruzar con repsList) para marcarlos y compararlos debajo
+            val sortedPts = trackingPoints.sortedBy { it.timestampMs }
+            data class TelemetryPeakInfo(val repIndex: Int, val timestampMs: Long, val peakVel: Double)
+            val curvePeaks = mutableListOf<TelemetryPeakInfo>()
+            run {
+                var inEpisode = false
+                var epStartMs = 0L
+                var epPeakMs = 0L
+                var epPeakV = 0.0
+                var epCount = 0
+                for (pt in sortedPts) {
+                    val active = pt.isConcentric || pt.velocityMps >= 0.24
+                    if (active) {
+                        if (!inEpisode) {
+                            inEpisode = true
+                            epStartMs = pt.timestampMs
+                            epPeakMs = pt.timestampMs
+                            epPeakV = pt.velocityMps
+                            epCount = 0
+                        }
+                        epCount++
+                        if (pt.velocityMps >= epPeakV) {
+                            epPeakV = pt.velocityMps
+                            epPeakMs = pt.timestampMs
+                        }
+                    } else if (inEpisode) {
+                        inEpisode = false
+                        if ((pt.timestampMs - epStartMs) >= 120L && epPeakV >= 0.28 && epCount >= 2) {
+                            // Fusionar si dos episodios quedaron separados por < 320 ms (mismo tirón)
+                            val prev = curvePeaks.lastOrNull()
+                            if (prev != null && (epPeakMs - prev.timestampMs) < 380L) {
+                                if (epPeakV > prev.peakVel) {
+                                    curvePeaks[curvePeaks.lastIndex] = prev.copy(timestampMs = epPeakMs, peakVel = epPeakV)
+                                }
+                            } else {
+                                curvePeaks.add(TelemetryPeakInfo(curvePeaks.size + 1, epPeakMs, epPeakV))
+                            }
+                        }
+                    }
+                }
+                if (inEpisode && epPeakV >= 0.28 && epCount >= 2) {
+                    curvePeaks.add(TelemetryPeakInfo(curvePeaks.size + 1, epPeakMs, epPeakV))
+                }
+            }
+
+            // Si repsList trae las velocidades oficiales medidas por VBTAnalyzer, sincronizarlas o usarlas como respaldo
+            val comparisonPeaks: List<TelemetryPeakInfo> = when {
+                curvePeaks.isNotEmpty() && repsList.size == curvePeaks.size -> {
+                    curvePeaks.mapIndexed { idx, cp -> cp.copy(repIndex = idx + 1, peakVel = maxOf(cp.peakVel, repsList[idx].peakVelocity)) }
+                }
+                curvePeaks.isNotEmpty() -> {
+                    curvePeaks.mapIndexed { idx, cp -> cp.copy(repIndex = idx + 1) }
+                }
+                repsList.isNotEmpty() -> {
+                    val span = (sortedPts.last().timestampMs - sortedPts.first().timestampMs).coerceAtLeast(100L)
+                    repsList.mapIndexed { idx, r ->
+                        val estTs = sortedPts.first().timestampMs + ((idx + 1) * span / (repsList.size + 1))
+                        TelemetryPeakInfo(idx + 1, estTs, r.peakVelocity)
+                    }
+                }
+                else -> {
+                    val bestPt = sortedPts.maxByOrNull { it.velocityMps } ?: sortedPts.first()
+                    listOf(TelemetryPeakInfo(1, bestPt.timestampMs, maxOf(peakVelocity, bestPt.velocityMps)))
+                }
+            }
+
+            val stripHeight = 33f
+            val pLeft = 50f
+            val pRight = 561f
+            val pTop = chartTop + 21f
+            val pBottom = chartBottom - stripHeight - 13f
             val pW = (pRight - pLeft).coerceAtLeast(10f)
             val pH = (pBottom - pTop).coerceAtLeast(10f)
 
@@ -933,10 +1020,14 @@ object BiomechanicalPdfReportGenerator {
             paint.color = Color.parseColor("#0B111C")
             canvas.drawRoundRect(RectF(pLeft, pTop, pRight, pBottom), 4f, 4f, paint)
 
-            val sortedPts = trackingPoints.sortedBy { it.timestampMs }
             val tMin = sortedPts.first().timestampMs
             val tMax = sortedPts.last().timestampMs.coerceAtLeast(tMin + 100L)
-            val maxVelPlot = maxOf(peakVelocity, sortedPts.maxOf { it.velocityMps }, 0.5) * 1.15
+            val maxVelPlot = maxOf(
+                peakVelocity,
+                sortedPts.maxOf { it.velocityMps },
+                comparisonPeaks.maxOfOrNull { it.peakVel } ?: 0.5,
+                0.5
+            ) * 1.18
 
             val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#1E293B")
@@ -944,14 +1035,14 @@ object BiomechanicalPdfReportGenerator {
                 pathEffect = DashPathEffect(floatArrayOf(4f, 4f), 0f)
             }
             textPaint.color = Color.parseColor("#94A3B8")
-            textPaint.textSize = 6.8f
+            textPaint.textSize = 6.6f
             textPaint.typeface = Typeface.DEFAULT
             for (gIdx in 0..2) {
                 val frac = gIdx / 2f
                 val gy = pBottom - frac * pH
                 canvas.drawLine(pLeft, gy, pRight, gy, gridPaint)
                 val vLabel = String.format(Locale.US, "%.1f", maxVelPlot * frac)
-                canvas.drawText(vLabel, pLeft - 24f, gy + 2.5f, textPaint)
+                canvas.drawText(vLabel, pLeft - 22f, gy + 2.3f, textPaint)
             }
 
             // Línea de referencia VMP
@@ -964,8 +1055,8 @@ object BiomechanicalPdfReportGenerator {
                 }
                 canvas.drawLine(pLeft, vmpY, pRight, vmpY, vmpPaint)
                 textPaint.color = Color.parseColor("#38BDF8")
-                textPaint.textSize = 6.5f
-                canvas.drawText("VMP ${String.format(Locale.US, "%.2f", vmp)}", pRight - 46f, vmpY - 2f, textPaint)
+                textPaint.textSize = 6.3f
+                canvas.drawText("VMP ${String.format(Locale.US, "%.2f", vmp)}", pRight - 44f, vmpY - 2f, textPaint)
             }
 
             // Calcular aceleraciones normalizadas
@@ -981,9 +1072,6 @@ object BiomechanicalPdfReportGenerator {
             val accPath = Path()
             val velPath = Path()
             val fillPath = Path()
-            var peakPtX = pLeft
-            var peakPtY = pBottom
-            var bestPlotVel = -1.0
 
             sortedPts.forEachIndexed { idx, pt ->
                 val xFrac = ((pt.timestampMs - tMin).toFloat() / (tMax - tMin).toFloat()).coerceIn(0f, 1f)
@@ -1002,11 +1090,6 @@ object BiomechanicalPdfReportGenerator {
                     fillPath.lineTo(px, vY)
                     accPath.lineTo(px, aY)
                 }
-                if (pt.velocityMps > bestPlotVel) {
-                    bestPlotVel = pt.velocityMps
-                    peakPtX = px
-                    peakPtY = vY
-                }
             }
             fillPath.lineTo(pRight, pBottom)
             fillPath.close()
@@ -1020,36 +1103,109 @@ object BiomechanicalPdfReportGenerator {
             val accStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(175, 255, 152, 0)
                 style = Paint.Style.STROKE
-                strokeWidth = 1.2f
+                strokeWidth = 1.1f
             }
             canvas.drawPath(accPath, accStroke)
 
             val velStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#00FFCC")
                 style = Paint.Style.STROKE
-                strokeWidth = 2.0f
+                strokeWidth = 1.9f
             }
             canvas.drawPath(velPath, velStroke)
 
-            // Punto destacado de Velocidad Pico
-            paint.color = Color.parseColor("#00FFCC")
-            canvas.drawCircle(peakPtX, peakPtY, 3.5f, paint)
-            textPaint.color = Color.WHITE
-            textPaint.textSize = 7.0f
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            val vpTag = "VP ${String.format(Locale.US, "%.2f", peakVelocity)} m/s"
-            val tagX = (peakPtX - textPaint.measureText(vpTag) / 2f).coerceIn(pLeft + 4f, pRight - textPaint.measureText(vpTag) - 4f)
-            canvas.drawText(vpTag, tagX, (peakPtY - 6f).coerceAtLeast(pTop + 9f), textPaint)
+            // Marcar cada pico detectado directamente en la curva (R1, R2, R3...)
+            val bestPeakInSeries = comparisonPeaks.maxOfOrNull { it.peakVel } ?: peakVelocity
+            comparisonPeaks.forEach { pk ->
+                val xFrac = ((pk.timestampMs - tMin).toFloat() / (tMax - tMin).toFloat()).coerceIn(0f, 1f)
+                val pkX = pLeft + xFrac * pW
+                val pkY = pBottom - (pk.peakVel / maxVelPlot).toFloat().coerceIn(0f, 1f) * pH
+                val isBestPk = kotlin.math.abs(pk.peakVel - bestPeakInSeries) < 0.005
+
+                paint.color = if (isBestPk) Color.parseColor("#00FFCC") else Color.parseColor("#38BDF8")
+                canvas.drawCircle(pkX, pkY, if (isBestPk) 3.4f else 2.6f, paint)
+
+                textPaint.color = if (isBestPk) Color.WHITE else Color.parseColor("#CBD5E1")
+                textPaint.textSize = if (isBestPk) 6.6f else 6.0f
+                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                val shortTag = if (comparisonPeaks.size == 1) {
+                    "VP ${String.format(Locale.US, "%.2f", pk.peakVel)} m/s"
+                } else {
+                    "R${pk.repIndex} ${String.format(Locale.US, "%.2f", pk.peakVel)}"
+                }
+                val tw = textPaint.measureText(shortTag)
+                val tx = (pkX - tw / 2f).coerceIn(pLeft + 2f, pRight - tw - 2f)
+                val ty = (pkY - 5f).coerceAtLeast(pTop + 8f)
+                canvas.drawText(shortTag, tx, ty, textPaint)
+            }
 
             // Etiquetas de tiempo en eje X
             textPaint.color = Color.parseColor("#94A3B8")
-            textPaint.textSize = 6.8f
+            textPaint.textSize = 6.4f
             textPaint.typeface = Typeface.DEFAULT
             val totalSec = (tMax - tMin) / 1000.0
-            canvas.drawText("0.0s", pLeft, chartBottom - 4f, textPaint)
-            canvas.drawText(String.format(Locale.US, "%.1fs", totalSec / 2.0), pLeft + pW / 2f - 10f, chartBottom - 4f, textPaint)
+            val timeY = pBottom + 9.5f
+            canvas.drawText("0.0s", pLeft, timeY, textPaint)
+            canvas.drawText(String.format(Locale.US, "%.1fs", totalSec / 2.0), pLeft + pW / 2f - 10f, timeY, textPaint)
             val endStr = String.format(Locale.US, "%.1fs", totalSec)
-            canvas.drawText(endStr, pRight - textPaint.measureText(endStr), chartBottom - 4f, textPaint)
+            canvas.drawText(endStr, pRight - textPaint.measureText(endStr), timeY, textPaint)
+
+            // ── COMPARATIVA DE VELOCIDAD DE CADA PICO DEBAJO DE LA TELEMETRÍA ──
+            val stripTop = pBottom + 13f
+            val stripBottom = chartBottom - 4f
+            paint.color = Color.parseColor("#1E293B")
+            canvas.drawLine(30f, stripTop - 1.5f, 565f, stripTop - 1.5f, paint)
+
+            val shownPeaks = comparisonPeaks.take(10)
+            val countPk = shownPeaks.size.coerceAtLeast(1)
+            val stripLeft = 30f
+            val stripAvailW = 535f
+            val pillGap = 4f
+            val pillW = (stripAvailW - (countPk - 1) * pillGap) / countPk
+
+            shownPeaks.forEachIndexed { idx, pk ->
+                val rx = stripLeft + idx * (pillW + pillGap)
+                val pillRect = RectF(rx, stripTop + 1f, rx + pillW, stripBottom)
+                val isBestPk = kotlin.math.abs(pk.peakVel - bestPeakInSeries) < 0.005 && shownPeaks.size > 1
+                val dropPct = if (bestPeakInSeries > 0.01) {
+                    ((bestPeakInSeries - pk.peakVel) / bestPeakInSeries * 100.0).coerceAtLeast(0.0)
+                } else 0.0
+
+                val accentC = when {
+                    isBestPk || shownPeaks.size == 1 -> Color.parseColor("#00FFCC")
+                    dropPct <= 10.0 -> Color.parseColor("#38BDF8")
+                    dropPct <= 20.0 -> Color.parseColor("#F59E0B")
+                    else -> Color.parseColor("#EF4444")
+                }
+
+                paint.color = Color.parseColor("#131C2B")
+                paint.style = Paint.Style.FILL
+                canvas.drawRoundRect(pillRect, 4f, 4f, paint)
+
+                paint.color = accentC
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = if (isBestPk) 1.1f else 0.7f
+                canvas.drawRoundRect(pillRect, 4f, 4f, paint)
+                paint.style = Paint.Style.FILL
+
+                // Encabezado del pico: R1 / ★ Ref / -X%
+                textPaint.color = accentC
+                textPaint.textSize = if (countPk > 7) 5.8f else 6.5f
+                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                val headerTag = when {
+                    shownPeaks.size == 1 -> "PICO REGISTRADO (R1)"
+                    isBestPk -> "R${pk.repIndex} ★ Ref"
+                    else -> String.format(Locale.US, "R%d (-%.0f%%)", pk.repIndex, dropPct)
+                }
+                canvas.drawText(headerTag, rx + 4f, stripTop + 10.5f, textPaint)
+
+                // Valor de velocidad del pico
+                textPaint.color = Color.WHITE
+                textPaint.textSize = if (countPk > 7) 7.0f else 8.2f
+                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                val velTxt = String.format(Locale.US, "%.2f m/s", pk.peakVel)
+                canvas.drawText(velTxt, rx + 4f, stripBottom - 4.5f, textPaint)
+            }
         }
 
         // 8. Sello de agua sutil en Versión Gratis y Pie de Página
@@ -1387,16 +1543,52 @@ object BiomechanicalPdfReportGenerator {
         startIndex: Int,
         accentColor: Int,
         targetAspect: Float,
-        maxDimPx: Int = 560
+        sourceFrameWidth: Int? = null,
+        sourceFrameHeight: Int? = null,
+        calibratedPlateRadius: Float? = null,
+        maxDimPx: Int = 620
     ): Bitmap {
-        val baseBmp = src.copy(Bitmap.Config.ARGB_8888, true)
-        val w = baseBmp.width.coerceAtLeast(1)
-        val h = baseBmp.height.coerceAtLeast(1)
+        val origW = src.width.coerceAtLeast(1)
+        val origH = src.height.coerceAtLeast(1)
+
+        // Escala de coordenadas desde el frame de análisis (ej. 480x640) al fotograma real del video (ej. 720x1280)
+        val srcW = if (sourceFrameWidth != null && sourceFrameWidth > 0) sourceFrameWidth.toFloat() else origW.toFloat()
+        val srcH = if (sourceFrameHeight != null && sourceFrameHeight > 0) sourceFrameHeight.toFloat() else origH.toFloat()
+        val coordScale = maxOf(origW.toFloat() / srcW, origH.toFloat() / srcH)
+        val offX = (origW - srcW * coordScale) / 2f
+        val offY = (origH - srcH * coordScale) / 2f
+
+        fun mapPtX(x: Float): Float = x * coordScale + offX
+        fun mapPtY(y: Float): Float = y * coordScale + offY
+
+        val mappedPlateR = if (calibratedPlateRadius != null && calibratedPlateRadius > 8f) {
+            calibratedPlateRadius * coordScale
+        } else {
+            origW * 0.14f
+        }
 
         val hasValidCoords = trackingPoints.isNotEmpty() &&
             upToIndex in trackingPoints.indices &&
-            trackingPoints.maxOf { it.x } <= w * 1.1f &&
-            trackingPoints.maxOf { it.y } <= h * 1.1f
+            trackingPoints.maxOf { mapPtX(it.x) } <= origW * 1.25f &&
+            trackingPoints.maxOf { mapPtY(it.y) } <= origH * 1.25f
+
+        // Asegurar margen superior suficiente (headroom) para que el disco completo jamás se corte arriba
+        // incluso en ejercicios sobre la cabeza (Snatch, Jerk, Overhead Squat)
+        val topHeadroomPx = if (hasValidCoords) {
+            val minBarY = trackingPoints.minOf { mapPtY(it.y) }
+            val neededTopClearance = mappedPlateR * 1.35f + origH * 0.03f
+            (neededTopClearance - minBarY).toInt().coerceIn((origH * 0.04f).toInt(), (origH * 0.24f).toInt())
+        } else {
+            (origH * 0.04f).toInt()
+        }
+
+        val baseBmp = Bitmap.createBitmap(origW, origH + topHeadroomPx, Bitmap.Config.ARGB_8888)
+        val initCanvas = Canvas(baseBmp)
+        initCanvas.drawColor(Color.parseColor("#0B111C"))
+        initCanvas.drawBitmap(src, 0f, topHeadroomPx.toFloat(), null)
+
+        val w = baseBmp.width.coerceAtLeast(1)
+        val h = baseBmp.height.coerceAtLeast(1)
 
         var cropLeft = 0
         var cropTop = 0
@@ -1404,11 +1596,10 @@ object BiomechanicalPdfReportGenerator {
         var cropH = h
 
         if (hasValidCoords) {
-            val minX = trackingPoints.minOf { it.x }
-            val maxX = trackingPoints.maxOf { it.x }
+            val minX = trackingPoints.minOf { mapPtX(it.x) }
+            val maxX = trackingPoints.maxOf { mapPtX(it.x) }
             val cx = ((minX + maxX) / 2f).coerceIn(0f, w.toFloat())
 
-            // Preservar el 100% de la altura del fotograma para que el disco nunca se corte arriba ni abajo
             val srcAspect = w.toFloat() / h.toFloat()
             if (srcAspect <= targetAspect) {
                 cropW = w
@@ -1422,13 +1613,13 @@ object BiomechanicalPdfReportGenerator {
                 cropTop = 0
             }
 
-            // Dibujar detalles biomecánicos directamente sobre el fotograma antes del escalado
+            // Dibujar detalles biomecánicos directamente sobre el fotograma extendido antes del escalado
             val bmpCanvas = Canvas(baseBmp)
             val strokeScale = (maxOf(cropW, cropH) / 360f).coerceAtLeast(1f)
 
             // 1. Línea horizontal punteada de referencia de despegue
             val sIdx = startIndex.coerceIn(0, trackingPoints.lastIndex)
-            val startY = trackingPoints[sIdx].y
+            val startY = mapPtY(trackingPoints[sIdx].y) + topHeadroomPx
             val baseLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(150, 56, 189, 248)
                 style = Paint.Style.STROKE
@@ -1441,21 +1632,31 @@ object BiomechanicalPdfReportGenerator {
             val fromIdx = minOf(sIdx, upToIndex)
             if (upToIndex > fromIdx) {
                 val path = Path()
+                var started = false
                 for (k in fromIdx..upToIndex) {
                     val pt = trackingPoints[k]
-                    if (k == fromIdx) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+                    val px = mapPtX(pt.x)
+                    val py = mapPtY(pt.y) + topHeadroomPx
+                    if (!started) {
+                        path.moveTo(px, py)
+                        started = true
+                    } else {
+                        val prev = trackingPoints[k - 1]
+                        val jump = kotlin.math.hypot(px - mapPtX(prev.x), py - (mapPtY(prev.y) + topHeadroomPx))
+                        if (jump > mappedPlateR * 2.4f) path.moveTo(px, py) else path.lineTo(px, py)
+                    }
                 }
                 val glowPathPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.argb(95, 0, 255, 204)
                     style = Paint.Style.STROKE
-                    strokeWidth = 8.5f * strokeScale
+                    strokeWidth = 8.0f * strokeScale
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
                 val corePathPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.parseColor("#00FFCC")
                     style = Paint.Style.STROKE
-                    strokeWidth = 3.8f * strokeScale
+                    strokeWidth = 3.6f * strokeScale
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
@@ -1463,10 +1664,21 @@ object BiomechanicalPdfReportGenerator {
                 bmpCanvas.drawPath(path, corePathPaint)
             }
 
-            // 3. Mira telescópica sobre la posición exacta del disco en este fotograma
+            // 3. Contorno completo del disco calibrado + mira central sobre la posición exacta del disco
             val curPt = trackingPoints[upToIndex]
+            val curX = mapPtX(curPt.x)
+            val curY = mapPtY(curPt.y) + topHeadroomPx
+
+            val discRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accentColor
+                style = Paint.Style.STROKE
+                strokeWidth = 2.8f * strokeScale
+                pathEffect = DashPathEffect(floatArrayOf(10f * strokeScale, 6f * strokeScale), 0f)
+            }
+            bmpCanvas.drawCircle(curX, curY, mappedPlateR, discRimPaint)
+
             val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(85, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                color = Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
                 style = Paint.Style.FILL
             }
             val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1478,9 +1690,9 @@ object BiomechanicalPdfReportGenerator {
                 color = Color.WHITE
                 style = Paint.Style.FILL
             }
-            bmpCanvas.drawCircle(curPt.x, curPt.y, 14f * strokeScale, haloPaint)
-            bmpCanvas.drawCircle(curPt.x, curPt.y, 9f * strokeScale, ringPaint)
-            bmpCanvas.drawCircle(curPt.x, curPt.y, 3.5f * strokeScale, centerDotPaint)
+            bmpCanvas.drawCircle(curX, curY, 13f * strokeScale, haloPaint)
+            bmpCanvas.drawCircle(curX, curY, 8.5f * strokeScale, ringPaint)
+            bmpCanvas.drawCircle(curX, curY, 3.5f * strokeScale, centerDotPaint)
         } else {
             // Si no hay coordenadas, aplicar Center-Crop suave a la proporción de la tarjeta
             val srcAspect = w.toFloat() / h.toFloat()

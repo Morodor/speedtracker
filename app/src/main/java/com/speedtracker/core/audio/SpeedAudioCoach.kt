@@ -1,7 +1,9 @@
 package com.speedtracker.core.audio
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Build
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import java.util.Locale
@@ -110,6 +112,16 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
             }
             if (appliedLocale == null) {
                 tts?.language = Locale.getDefault()
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                try {
+                    val attrs = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                    tts?.setAudioAttributes(attrs)
+                } catch (_: Exception) {}
             }
 
             selectBestSpanishVoice()
@@ -221,13 +233,17 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         tts?.speak(finalSpeech, TextToSpeech.QUEUE_FLUSH, null, "vbt_preview_${Random.nextInt(1000)}")
     }
 
+    private fun fullVolumeParams(): Bundle = Bundle().apply {
+        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+    }
+
     fun speakVelocity(velocity: Double, label: String? = null) {
         val profile = currentProfile
         if (!isReady || profile == VoiceCoachProfile.MUTED || velocity <= 0.15) return
         applyVoiceProfileSettings(profile)
         val spokenNumber = formatVelocityForSpeech(velocity)
         val text = if (label != null) "$label $spokenNumber" else spokenNumber
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vbt_speed")
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, fullVolumeParams(), "vbt_speed")
     }
 
     fun speakRepFeedback(
@@ -241,7 +257,7 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         applyVoiceProfileSettings(profile)
 
         val spokenVelocity = formatVelocityForSpeech(velocity)
-        tts?.speak(spokenVelocity, TextToSpeech.QUEUE_FLUSH, null, "vbt_speed")
+        tts?.speak(spokenVelocity, TextToSpeech.QUEUE_FLUSH, fullVolumeParams(), "vbt_speed")
     }
 
     fun speakCutoffAlert() {

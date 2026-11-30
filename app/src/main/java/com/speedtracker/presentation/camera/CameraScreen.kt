@@ -105,16 +105,34 @@ fun CameraScreen(
             ) == PackageManager.PERMISSION_GRANTED
         )
     }
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
 
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted: Boolean ->
-        hasPermission = isGranted
+    val permissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        hasPermission = result[Manifest.permission.CAMERA] ?: (
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+        hasAudioPermission = result[Manifest.permission.RECORD_AUDIO] ?: (
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
     }
 
     LaunchedEffect(Unit) {
-        if (!hasPermission) {
-            launcher.launch(Manifest.permission.CAMERA)
+        if (!hasPermission || !hasAudioPermission) {
+            permissionsLauncher.launch(
+                arrayOf(
+                    Manifest.permission.CAMERA,
+                    Manifest.permission.RECORD_AUDIO
+                )
+            )
         }
         VBTAnalyzer.reset()
     }
@@ -518,6 +536,7 @@ fun CameraScreen(
         }
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
     fun toggleRecording(boxW: Float = 0f, boxH: Float = 0f) {
         if (isRecording) {
             activeRecording?.stop()
@@ -532,7 +551,12 @@ fun CameraScreen(
             val videoDir = File(context.cacheDir, "videos").apply { mkdirs() }
             val videoFile = File(videoDir, "serie_${System.currentTimeMillis()}.mp4")
             val outputOptions = FileOutputOptions.Builder(videoFile).build()
-            val audioConfig = AudioConfig.AUDIO_DISABLED
+            val canRecordMic = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            hasAudioPermission = canRecordMic
+            val audioConfig = if (canRecordMic) AudioConfig.create(true) else AudioConfig.AUDIO_DISABLED
 
             liveRecordedTrackingPoints.clear()
 
@@ -1966,7 +1990,7 @@ fun CameraScreen(
                                         workJoules = workJ,
                                         estimatedOneRM = est1RM,
                                         pctOneRM = pct1RM,
-                                        horizontalDeviationCm = null,
+                                        horizontalDeviationCm = (VBTAnalyzer.getHorizontalDeviationMeters() * 100.0).takeIf { it > 0.05 },
                                         trackingPoints = liveRecordedTrackingPoints.toList(),
                                         trimStartMs = 0L,
                                         trimEndMs = 0L,
@@ -1976,7 +2000,10 @@ fun CameraScreen(
                                         isDarkTheme = true,
                                         coachName = com.speedtracker.data.AppSubscriptionManager.getCoachName(context),
                                         isPro = com.speedtracker.data.AppSubscriptionManager.isPro(context),
-                                        rotateKeyframesDegrees = if (isUsingFrontCamera && simulatedVideoUri == null) 180 else 0
+                                        rotateKeyframesDegrees = if (isUsingFrontCamera && simulatedVideoUri == null) 180 else 0,
+                                        sourceFrameWidth = cameraFrameWidth,
+                                        sourceFrameHeight = cameraFrameHeight,
+                                        calibratedPlateRadius = VBTAnalyzer.calibratedPlateRadius
                                     )
                                     com.speedtracker.data.AppSubscriptionManager.recordPdfGenerated(context)
                                     generated
@@ -2051,14 +2078,21 @@ fun CameraScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FFCC), contentColor = Color.Black),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("🎥 Ver Video con Trayectoria", fontWeight = FontWeight.Bold)
+                                Text("🎥 Vista Previa", fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
-                                onClick = { shareRecordedVideo(context, Uri.fromFile(vFile), liveExportSummaryText) },
+                                onClick = {
+                                    shareVideoAndReport(
+                                        context = context,
+                                        videoFile = vFile,
+                                        pdfFile = generatedLivePdfFile?.takeIf { it.exists() },
+                                        summary = liveExportSummaryText
+                                    )
+                                },
                                 border = BorderStroke(1.dp, Color(0xFF00FFCC)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("📤 Exportar / Compartir Video MP4", color = Color(0xFF00FFCC), fontWeight = FontWeight.Bold)
+                                Text("📤 Exportar Video + Informe VBT Lab", color = Color(0xFF00FFCC), fontWeight = FontWeight.Bold)
                             }
                         }
                         generatedLivePdfFile?.takeIf { it.exists() }?.let {
@@ -2067,7 +2101,7 @@ fun CameraScreen(
                                 border = BorderStroke(1.dp, Color(0xFF38BDF8)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("📄 Ver / Compartir Informe PDF", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
+                                Text("📄 Ver / Compartir Informe Completo PDF", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -2317,6 +2351,33 @@ fun shareRecordedVideo(context: Context, videoUri: Uri, summary: String) {
     context.startActivity(Intent.createChooser(shareIntent, "Compartir Video de la Serie").apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     })
+}
+
+fun shareVideoAndReport(context: Context, videoFile: File, pdfFile: File?, summary: String) {
+    val authority = "${context.packageName}.fileprovider"
+    val videoUri = FileProvider.getUriForFile(context, authority, videoFile)
+
+    if (pdfFile != null && pdfFile.exists()) {
+        val pdfUri = FileProvider.getUriForFile(context, authority, pdfFile)
+        val uris = arrayListOf(videoUri, pdfUri)
+        val clip = android.content.ClipData.newUri(context.contentResolver, "Video VBT", videoUri).apply {
+            addItem(android.content.ClipData.Item(pdfUri))
+        }
+        val multiIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/mp4", "application/pdf"))
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            putExtra(Intent.EXTRA_SUBJECT, "Video + Informe VBT Lab")
+            putExtra(Intent.EXTRA_TEXT, summary)
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(multiIntent, "Exportar Video + Informe VBT Lab").apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        })
+    } else {
+        shareRecordedVideo(context, Uri.fromFile(videoFile), summary)
+    }
 }
 
 @Composable
