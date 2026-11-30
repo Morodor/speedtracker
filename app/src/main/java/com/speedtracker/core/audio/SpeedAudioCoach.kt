@@ -254,6 +254,12 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "vbt_cutoff")
     }
 
+    fun stopSpeaking() {
+        try {
+            tts?.stop()
+        } catch (_: Exception) {}
+    }
+
     fun shutdown() {
         try {
             tts?.stop()

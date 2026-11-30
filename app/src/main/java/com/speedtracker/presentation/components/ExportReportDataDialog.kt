@@ -34,23 +34,28 @@ fun ExportReportDataDialog(
     initialExerciseName: String = "Clean Suelo",
     availableAthletes: List<User> = emptyList(),
     onDismiss: () -> Unit,
-    onConfirmExport: (athleteName: String, loadKg: Double, exerciseName: String) -> Unit
+    onConfirmExport: (athleteName: String, loadKg: Double, exerciseName: String) -> Unit,
+    onConfirmExportComplex: ((athleteName: String, loadKg: Double, exerciseName: String, exerciseSequenceNames: List<String>) -> Unit)? = null
 ) {
     var athleteName by remember {
         mutableStateOf(
             initialAthleteName.ifBlank { availableAthletes.firstOrNull()?.name ?: "Atleta" }
         )
     }
+    var showAthleteDropdown by remember { mutableStateOf(false) }
+    var isCreatingCustomAthlete by remember { mutableStateOf(availableAthletes.isEmpty()) }
     var loadKgText by remember { mutableStateOf(initialLoadKg.toInt().toString()) }
     var exerciseName by remember { mutableStateOf(initialExerciseName) }
     var showExercisePopup by remember { mutableStateOf(false) }
 
-    val selectedModel = remember(exerciseName) {
+    val initialModel = remember(initialExerciseName) {
         com.speedtracker.core.math.VBTExerciseModel.values().find {
-            it.displayName.equals(exerciseName, ignoreCase = true) ||
-                it.shortName.equals(exerciseName, ignoreCase = true)
+            it.displayName.equals(initialExerciseName, ignoreCase = true) ||
+                it.shortName.equals(initialExerciseName, ignoreCase = true)
         } ?: com.speedtracker.core.math.VBTExerciseModel.CLEAN_FLOOR
     }
+    var selectedSequence by remember { mutableStateOf(listOf(initialModel)) }
+    val selectedModel = selectedSequence.firstOrNull() ?: initialModel
 
     val quickLoads = listOf(40, 50, 60, 70, 80, 90, 100, 110, 120)
 
@@ -122,7 +127,7 @@ fun ExportReportDataDialog(
 
                 Divider(color = Color(0xFF2D3748), thickness = 1.dp)
 
-                // 1. Campo: Nombre del Atleta
+                // 1. Campo: Atleta (Lista desplegable igual al análisis de video)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "👤 ATLETA",
@@ -132,51 +137,98 @@ fun ExportReportDataDialog(
                         letterSpacing = 0.8.sp
                     )
 
-                    OutlinedTextField(
-                        value = athleteName,
-                        onValueChange = { athleteName = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Nombre del atleta...", color = Color.Gray) },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF00FFCC),
-                            unfocusedBorderColor = Color(0xFF3B4858),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            cursorColor = Color(0xFF00FFCC)
-                        ),
-                        shape = RoundedCornerShape(10.dp)
-                    )
-
-                    // Atletas rápidos guardados
-                    if (availableAthletes.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            availableAthletes.take(8).forEach { user ->
-                                val isSelected = athleteName.equals(user.name, ignoreCase = true)
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = if (isSelected) Color(0xFF00FFCC) else Color(0xFF26303C),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isSelected) Color(0xFF00FFCC) else Color(0xFF3B4858)
-                                    ),
-                                    modifier = Modifier.clickable {
-                                        athleteName = user.name
-                                    }
+                    if (!isCreatingCustomAthlete && availableAthletes.isNotEmpty()) {
+                        val matchedUser = availableAthletes.find { it.name.equals(athleteName, ignoreCase = true) }
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Surface(
+                                onClick = { showAthleteDropdown = true },
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF202731),
+                                border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = matchedUser?.name ?: athleteName,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp
+                                        )
+                                        Text(
+                                            text = if (matchedUser != null) "Peso corporal: ${String.format(Locale.US, "%.1f", matchedUser.bodyWeightKg)} kg" else "Seleccionar atleta guardado",
+                                            color = Color(0xFF94A3B8),
+                                            fontSize = 11.sp
+                                        )
+                                    }
                                     Text(
-                                        text = user.name,
-                                        color = if (isSelected) Color.Black else Color.LightGray,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        text = "Cambiar ▾",
+                                        color = Color(0xFF00FFCC),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
                                     )
                                 }
+                            }
+
+                            DropdownMenu(
+                                expanded = showAthleteDropdown,
+                                onDismissRequest = { showAthleteDropdown = false },
+                                modifier = Modifier.fillMaxWidth(0.8f)
+                            ) {
+                                availableAthletes.forEach { user ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(user.name, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                                Text("${String.format(Locale.US, "%.1f", user.bodyWeightKg)} kg", fontSize = 11.sp, color = Color.Gray)
+                                            }
+                                        },
+                                        onClick = {
+                                            athleteName = user.name
+                                            showAthleteDropdown = false
+                                        }
+                                    )
+                                }
+                                Divider()
+                                DropdownMenuItem(
+                                    text = { Text("+ Escribir otro nombre / Nuevo Atleta", color = Color(0xFF009688), fontWeight = FontWeight.Bold) },
+                                    onClick = {
+                                        showAthleteDropdown = false
+                                        athleteName = ""
+                                        isCreatingCustomAthlete = true
+                                    }
+                                )
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = athleteName,
+                            onValueChange = { athleteName = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Nombre del atleta...", color = Color.Gray) },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF00FFCC),
+                                unfocusedBorderColor = Color(0xFF3B4858),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                cursorColor = Color(0xFF00FFCC)
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        if (availableAthletes.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    isCreatingCustomAthlete = false
+                                    if (athleteName.isBlank()) athleteName = availableAthletes.first().name
+                                },
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text("← Elegir de la lista de atletas", color = Color(0xFF00FFCC), fontSize = 11.5.sp)
                             }
                         }
                     }
@@ -327,6 +379,16 @@ fun ExportReportDataDialog(
                             onSelectExercise = { chosen ->
                                 exerciseName = chosen.displayName
                             },
+                            allowComplex = onConfirmExportComplex != null,
+                            initialSequence = selectedSequence,
+                            onConfirmSequence = { seq ->
+                                selectedSequence = seq
+                                exerciseName = if (seq.size > 1) {
+                                    seq.joinToString(" + ") { it.shortName }
+                                } else {
+                                    seq.first().displayName
+                                }
+                            },
                             onDismiss = { showExercisePopup = false }
                         )
                     }
@@ -355,7 +417,12 @@ fun ExportReportDataDialog(
                             val finalAthlete = athleteName.trim().ifBlank { "Atleta" }
                             val finalLoad = loadKgText.toDoubleOrNull() ?: 70.0
                             val finalExercise = exerciseName.trim().ifBlank { "Clean Suelo" }
-                            onConfirmExport(finalAthlete, finalLoad, finalExercise)
+                            val seqNames = if (selectedSequence.size > 1) selectedSequence.map { it.shortName } else emptyList()
+                            if (onConfirmExportComplex != null) {
+                                onConfirmExportComplex(finalAthlete, finalLoad, finalExercise, seqNames)
+                            } else {
+                                onConfirmExport(finalAthlete, finalLoad, finalExercise)
+                            }
                         },
                         modifier = Modifier
                             .weight(1.3f)
@@ -368,7 +435,7 @@ fun ExportReportDataDialog(
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Exportar Video", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Generar Video + PDF", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                     }
                 }
             }

@@ -183,6 +183,12 @@ fun CameraScreen(
     var lastRecordedVideoUri by remember { mutableStateOf<Uri?>(null) }
     var showPostRecordDialog by remember { mutableStateOf(false) }
     var showExportDataDialog by remember { mutableStateOf(false) }
+    var generatedLivePdfFile by remember { mutableStateOf<File?>(null) }
+    var generatedLiveVideoFile by remember { mutableStateOf<File?>(null) }
+    var showExportResultDialog by remember { mutableStateOf(false) }
+    var showLiveVideoPlayer by remember { mutableStateOf(false) }
+    var showLivePdfViewer by remember { mutableStateOf(false) }
+    var liveExportSummaryText by remember { mutableStateOf("") }
 
     LaunchedEffect(isRecording) {
         if (isRecording) {
@@ -325,6 +331,10 @@ fun CameraScreen(
         frameHeight: Int,
         timestampMs: Long
     ) {
+        // Pausar medición y voz mientras el usuario exporta, configura o revisa el informe/video
+        if (showPostRecordDialog || showExportDataDialog || isExportingVideo || showExportResultDialog || showLiveVideoPlayer || showLivePdfViewer || showOneRMDialog || showVoiceCoachDialog || showThresholdDialog) {
+            return
+        }
         cameraFrameWidth = frameWidth
         cameraFrameHeight = frameHeight
         if (frameBitmap != null) latestLiveBitmap = frameBitmap
@@ -531,6 +541,7 @@ fun CameraScreen(
                         }
                         is VideoRecordEvent.Finalize -> {
                             isRecording = false
+                            audioCoach.stopSpeaking()
                             if (!recordEvent.hasError()) {
                                 lastRecordedVideoUri = Uri.fromFile(videoFile)
                                 showPostRecordDialog = true
@@ -1864,16 +1875,17 @@ fun CameraScreen(
         }
 
         // Diálogo para solicitar datos del informe antes de exportar el video y PDF robusto
-        var generatedLivePdfFile by remember { mutableStateOf<File?>(null) }
         if (showExportDataDialog && lastRecordedVideoUri != null) {
             ExportReportDataDialog(
                 initialAthleteName = activeUser?.name ?: "",
-                initialLoadKg = 70.0,
-                initialExerciseName = "Clean Suelo",
+                initialLoadKg = currentSetLoadKg.toDoubleOrNull() ?: 70.0,
+                initialExerciseName = "Arranque (Snatch)",
                 availableAthletes = remember { userRepository.getUsers() },
                 onDismiss = { showExportDataDialog = false },
-                onConfirmExport = { athleteName, loadKg, exerciseName ->
+                onConfirmExport = { _, _, _ -> },
+                onConfirmExportComplex = { athleteName, loadKg, exerciseName, exerciseSequenceNames ->
                     showExportDataDialog = false
+                    audioCoach.stopSpeaking()
                     coroutineScope.launch {
                         isExportingVideo = true
                         exportProgress = 0f
@@ -1887,10 +1899,11 @@ fun CameraScreen(
                             )
                             val bestMean = (best?.meanVelocity ?: (bestPeak * 0.72))
                             val vmpVel = (bestMean * 1.06).coerceAtMost(bestPeak)
+                            val firstExName = exerciseSequenceNames.firstOrNull() ?: exerciseName
                             val exModel = VBTExerciseModel.values().find {
-                                it.displayName.equals(exerciseName, ignoreCase = true) ||
-                                    it.shortName.equals(exerciseName, ignoreCase = true)
-                            } ?: VBTExerciseModel.CLEAN_FLOOR
+                                it.displayName.equals(firstExName, ignoreCase = true) ||
+                                    it.shortName.equals(firstExName, ignoreCase = true)
+                            } ?: VBTExerciseModel.SNATCH_FLOOR
 
                             val metricSummary = "$exerciseName • ${loadKg.toInt()} kg • VP: ${String.format(Locale.US, "%.2f", bestPeak)} m/s"
 
@@ -1915,7 +1928,6 @@ fun CameraScreen(
                             val targetUser = userRepository.getUsers().find { it.name.equals(athleteName, ignoreCase = true) }
                                 ?: userRepository.saveUser(athleteName, 75.0)
                             val bodyW = targetUser.bodyWeightKg.takeIf { it > 20.0 } ?: 75.0
-                            val refVel = if (exModel.usesPeakVelocity) bestPeak else vmpVel
                             val est1RM = exModel.estimateOneRM(loadKg, bestPeak, vmpVel)
                             val pct1RM = exModel.calculatePercentOneRM(bestPeak, vmpVel)
                             val peakForce = loadKg * 9.81 * 1.35
@@ -1950,11 +1962,12 @@ fun CameraScreen(
                                         trimStartMs = 0L,
                                         trimEndMs = 0L,
                                         repsList = repsList.toList(),
-                                        exerciseSequenceNames = emptyList(),
+                                        exerciseSequenceNames = exerciseSequenceNames,
                                         exerciseMvt = exModel.mvt,
                                         isDarkTheme = true,
                                         coachName = com.speedtracker.data.AppSubscriptionManager.getCoachName(context),
-                                        isPro = com.speedtracker.data.AppSubscriptionManager.isPro(context)
+                                        isPro = com.speedtracker.data.AppSubscriptionManager.isPro(context),
+                                        rotateKeyframesDegrees = if (isUsingFrontCamera && simulatedVideoUri == null) 180 else 0
                                     )
                                     com.speedtracker.data.AppSubscriptionManager.recordPdfGenerated(context)
                                     generated
@@ -1981,24 +1994,22 @@ fun CameraScreen(
                                     estimatedOneRM = est1RM,
                                     pctOneRM = pct1RM,
                                     pdfReportPath = pdfFile?.absolutePath,
-                                    videoExportPath = finalVideoFile.absolutePath
+                                    videoExportPath = finalVideoFile.absolutePath,
+                                    complexSummary = if (exerciseSequenceNames.size > 1) exerciseSequenceNames.joinToString(" + ") else null
                                 )
                             )
 
-                            if (pdfFile != null) {
-                                generatedLivePdfFile = pdfFile
-                            } else {
-                                val summary = buildString {
-                                    append("⚡ VBTLab - Informe de Video VBT\n")
-                                    append("Atleta: ${targetUser.name}\n")
-                                    append("Ejercicio: $exerciseName\n")
-                                    append("Carga en Barra: ${loadKg.toInt()} kg\n")
-                                    append("Repeticiones: ${repsList.size}\n")
-                                    append("Mejor VP (Pico): ${String.format(Locale.US, "%.2f", bestPeak)} m/s\n")
-                                    append("Mejor VM (Media): ${String.format(Locale.US, "%.2f", bestMean)} m/s\n")
-                                }
-                                shareRecordedVideo(context, Uri.fromFile(finalVideoFile), summary)
+                            liveExportSummaryText = buildString {
+                                append("⚡ VBTLab - Informe de Video VBT\n")
+                                append("Atleta: ${targetUser.name}\n")
+                                append("Ejercicio: $exerciseName\n")
+                                append("Carga en Barra: ${loadKg.toInt()} kg\n")
+                                append("Mejor VP (Pico): ${String.format(Locale.US, "%.2f", bestPeak)} m/s\n")
+                                append("Mejor VM (Media): ${String.format(Locale.US, "%.2f", bestMean)} m/s\n")
                             }
+                            generatedLiveVideoFile = finalVideoFile
+                            generatedLivePdfFile = pdfFile
+                            showExportResultDialog = true
                         } catch (e: Exception) {
                             e.printStackTrace()
                             android.widget.Toast.makeText(context, "Aviso exportación: ${e.localizedMessage}", android.widget.Toast.LENGTH_LONG).show()
@@ -2011,16 +2022,73 @@ fun CameraScreen(
             )
         }
 
-        generatedLivePdfFile?.let { pdf ->
-            if (pdf.exists()) {
+        if (showExportResultDialog) {
+            AlertDialog(
+                onDismissRequest = { showExportResultDialog = false },
+                containerColor = Color(0xFF141B24),
+                title = {
+                    Text("¡Video e Informe Listos! ⚡", color = Color(0xFF00FFCC), fontWeight = FontWeight.Bold)
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Se guardaron en el perfil del atleta el video con trayectoria desvanecida, las métricas y el informe PDF.",
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 13.sp
+                        )
+                        generatedLiveVideoFile?.takeIf { it.exists() }?.let { vFile ->
+                            Button(
+                                onClick = { showLiveVideoPlayer = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FFCC), contentColor = Color.Black),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("🎥 Ver Video con Trayectoria", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { shareRecordedVideo(context, Uri.fromFile(vFile), liveExportSummaryText) },
+                                border = BorderStroke(1.dp, Color(0xFF00FFCC)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("📤 Exportar / Compartir Video MP4", color = Color(0xFF00FFCC), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        generatedLivePdfFile?.takeIf { it.exists() }?.let {
+                            OutlinedButton(
+                                onClick = { showLivePdfViewer = true },
+                                border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("📄 Ver / Compartir Informe PDF", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showExportResultDialog = false }) {
+                        Text("Cerrar", color = Color.LightGray)
+                    }
+                }
+            )
+        }
+
+        if (showLiveVideoPlayer) {
+            generatedLiveVideoFile?.takeIf { it.exists() }?.let { vFile ->
+                com.speedtracker.presentation.history.SavedVideoPlayerDialog(
+                    videoFile = vFile,
+                    title = "Video Analizado • Trayectoria",
+                    onDismiss = { showLiveVideoPlayer = false }
+                )
+            } ?: run { showLiveVideoPlayer = false }
+        }
+
+        if (showLivePdfViewer) {
+            generatedLivePdfFile?.takeIf { it.exists() }?.let { pdf ->
                 com.speedtracker.presentation.history.SavedPdfReportDialog(
                     pdfFile = pdf,
                     title = "Informe Biomecánico • Medición en Vivo",
-                    onDismiss = { generatedLivePdfFile = null }
+                    onDismiss = { showLivePdfViewer = false }
                 )
-            } else {
-                generatedLivePdfFile = null
-            }
+            } ?: run { showLivePdfViewer = false }
         }
 
         // Overlay de Progreso al Exportar Video con Telemetría

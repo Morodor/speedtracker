@@ -132,7 +132,8 @@ object BiomechanicalPdfReportGenerator {
         exerciseMvt: Double? = null,
         isDarkTheme: Boolean = true,
         coachName: String = "",
-        isPro: Boolean = false
+        isPro: Boolean = false,
+        rotateKeyframesDegrees: Int = 0
     ): File = withContext(Dispatchers.IO) {
         val pdfDocument = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // A4 estándar
@@ -456,12 +457,24 @@ object BiomechanicalPdfReportGenerator {
         val frameBitmaps = mutableListOf<Bitmap>()
         try {
             retriever = MediaMetadataRetriever().apply { setDataSource(context, videoUri) }
+            val metaRot = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
 
             for (spec in keyframeSpecs) {
                 // OPTION_CLOSEST garantiza extraer el fotograma exacto del milisegundo biomecánico
-                val rawBmp = retriever.getFrameAtTime(spec.timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                var rawBmp = retriever.getFrameAtTime(spec.timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
                     ?: retriever.getFrameAtTime(spec.timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 if (rawBmp != null) {
+                    // Corregir orientación si MediaMetadataRetriever devolvió el frame rotado o invertido
+                    var rotToApply = rotateKeyframesDegrees
+                    if (rawBmp.width > rawBmp.height && (metaRot == 90 || metaRot == 270)) {
+                        rotToApply = (rotToApply + metaRot) % 360
+                    }
+                    if (rotToApply != 0) {
+                        val m = android.graphics.Matrix().apply { postRotate(rotToApply.toFloat()) }
+                        val rotated = Bitmap.createBitmap(rawBmp, 0, 0, rawBmp.width, rawBmp.height, m, true)
+                        if (rotated !== rawBmp) rawBmp.recycle()
+                        rawBmp = rotated
+                    }
                     frameBitmaps.add(
                         prepareSmartCroppedKeyframeBitmap(
                             src = rawBmp,
@@ -742,8 +755,11 @@ object BiomechanicalPdfReportGenerator {
         }
 
         // 7. Tarjeta de Interpretación Biomecánica & Recomendaciones Técnicas
+        val hasTelemetryChart = trackingPoints.size >= 3
+        val chartReservedHeight = if (hasTelemetryChart) 114f else 0f
         val interpTop = nextSectionY
-        val interpRect = RectF(20f, interpTop, 575f, 812f)
+        val interpBottomLimit = if (hasTelemetryChart) (812f - chartReservedHeight - 8f) else 812f
+        val interpRect = RectF(20f, interpTop, 575f, interpBottomLimit)
         paint.color = Color.parseColor("#0F172A")
         paint.style = Paint.Style.FILL
         canvas.drawRoundRect(interpRect, 8f, 8f, paint)
@@ -858,7 +874,7 @@ object BiomechanicalPdfReportGenerator {
         textPaint.textSize = 7.6f
         textPaint.typeface = Typeface.DEFAULT
         val estimatedRecLines = estimateWrappedLines(eval.loadRecommendation, contentW - 18f, textPaint)
-        val recBoxHeight = (20f + estimatedRecLines * 10.5f + 8f).coerceAtLeast(38f).coerceAtMost(810f - recBoxTop - 6f)
+        val recBoxHeight = (20f + estimatedRecLines * 10.5f + 8f).coerceAtLeast(36f).coerceAtMost((interpBottomLimit - recBoxTop - 6f).coerceAtLeast(32f))
 
         val recBox = RectF(marginX, recBoxTop, 561f, recBoxTop + recBoxHeight)
         paint.color = Color.parseColor("#1E293B")
@@ -879,6 +895,162 @@ object BiomechanicalPdfReportGenerator {
         textPaint.textSize = 7.5f
         textPaint.typeface = Typeface.DEFAULT
         drawWrappedParagraph(canvas, eval.loadRecommendation, marginX + 8f, recBoxTop + 23f, contentW - 18f, 10f, textPaint)
+
+        // 7B. Gráfico de Telemetría Cinemática (Velocidad m/s & Aceleración m/s²) en todos los informes con registro
+        if (hasTelemetryChart) {
+            val chartTop = interpBottomLimit + 8f
+            val chartBottom = 812f
+            val chartRect = RectF(20f, chartTop, 575f, chartBottom)
+            paint.color = Color.parseColor("#0F172A")
+            paint.style = Paint.Style.FILL
+            canvas.drawRoundRect(chartRect, 8f, 8f, paint)
+            paint.color = Color.parseColor("#1E293B")
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1f
+            canvas.drawRoundRect(chartRect, 8f, 8f, paint)
+            paint.style = Paint.Style.FILL
+
+            textPaint.color = Color.parseColor("#00FFCC")
+            textPaint.textSize = 8.5f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            canvas.drawText("📈 TELEMETRÍA CINEMÁTICA • CURVA DE VELOCIDAD (m/s) & ACELERACIÓN", 32f, chartTop + 15f, textPaint)
+
+            // Leyenda derecha
+            textPaint.textSize = 7.2f
+            textPaint.color = Color.parseColor("#00FFCC")
+            canvas.drawText("● Vel (m/s)", 420f, chartTop + 15f, textPaint)
+            textPaint.color = Color.parseColor("#FF9800")
+            canvas.drawText("● Acel (m/s²)", 480f, chartTop + 15f, textPaint)
+
+            val pLeft = 52f
+            val pRight = 558f
+            val pTop = chartTop + 24f
+            val pBottom = chartBottom - 16f
+            val pW = (pRight - pLeft).coerceAtLeast(10f)
+            val pH = (pBottom - pTop).coerceAtLeast(10f)
+
+            // Fondo del área de gráfica y líneas guía horizontales
+            paint.color = Color.parseColor("#0B111C")
+            canvas.drawRoundRect(RectF(pLeft, pTop, pRight, pBottom), 4f, 4f, paint)
+
+            val sortedPts = trackingPoints.sortedBy { it.timestampMs }
+            val tMin = sortedPts.first().timestampMs
+            val tMax = sortedPts.last().timestampMs.coerceAtLeast(tMin + 100L)
+            val maxVelPlot = maxOf(peakVelocity, sortedPts.maxOf { it.velocityMps }, 0.5) * 1.15
+
+            val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#1E293B")
+                strokeWidth = 0.7f
+                pathEffect = DashPathEffect(floatArrayOf(4f, 4f), 0f)
+            }
+            textPaint.color = Color.parseColor("#94A3B8")
+            textPaint.textSize = 6.8f
+            textPaint.typeface = Typeface.DEFAULT
+            for (gIdx in 0..2) {
+                val frac = gIdx / 2f
+                val gy = pBottom - frac * pH
+                canvas.drawLine(pLeft, gy, pRight, gy, gridPaint)
+                val vLabel = String.format(Locale.US, "%.1f", maxVelPlot * frac)
+                canvas.drawText(vLabel, pLeft - 24f, gy + 2.5f, textPaint)
+            }
+
+            // Línea de referencia VMP
+            vmpVelocity?.takeIf { it > 0.05 && it < maxVelPlot }?.let { vmp ->
+                val vmpY = pBottom - (vmp / maxVelPlot).toFloat() * pH
+                val vmpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#8038BDF8")
+                    strokeWidth = 0.9f
+                    pathEffect = DashPathEffect(floatArrayOf(6f, 4f), 0f)
+                }
+                canvas.drawLine(pLeft, vmpY, pRight, vmpY, vmpPaint)
+                textPaint.color = Color.parseColor("#38BDF8")
+                textPaint.textSize = 6.5f
+                canvas.drawText("VMP ${String.format(Locale.US, "%.2f", vmp)}", pRight - 46f, vmpY - 2f, textPaint)
+            }
+
+            // Calcular aceleraciones normalizadas
+            val accels = DoubleArray(sortedPts.size)
+            var maxAbsAcc = 1.0
+            for (k in 1 until sortedPts.size) {
+                val dt = ((sortedPts[k].timestampMs - sortedPts[k - 1].timestampMs) / 1000.0).coerceAtLeast(0.015)
+                val a = ((sortedPts[k].velocityMps - sortedPts[k - 1].velocityMps) / dt).coerceIn(-35.0, 35.0)
+                accels[k] = a
+                if (kotlin.math.abs(a) > maxAbsAcc) maxAbsAcc = kotlin.math.abs(a)
+            }
+
+            val accPath = Path()
+            val velPath = Path()
+            val fillPath = Path()
+            var peakPtX = pLeft
+            var peakPtY = pBottom
+            var bestPlotVel = -1.0
+
+            sortedPts.forEachIndexed { idx, pt ->
+                val xFrac = ((pt.timestampMs - tMin).toFloat() / (tMax - tMin).toFloat()).coerceIn(0f, 1f)
+                val px = pLeft + xFrac * pW
+                val vY = pBottom - (pt.velocityMps / maxVelPlot).toFloat().coerceIn(0f, 1f) * pH
+                val aFrac = ((accels[idx] / (maxAbsAcc * 1.15)) * 0.45 + 0.50).toFloat().coerceIn(0.05f, 0.95f)
+                val aY = pBottom - aFrac * pH
+
+                if (idx == 0) {
+                    velPath.moveTo(px, vY)
+                    fillPath.moveTo(px, pBottom)
+                    fillPath.lineTo(px, vY)
+                    accPath.moveTo(px, aY)
+                } else {
+                    velPath.lineTo(px, vY)
+                    fillPath.lineTo(px, vY)
+                    accPath.lineTo(px, aY)
+                }
+                if (pt.velocityMps > bestPlotVel) {
+                    bestPlotVel = pt.velocityMps
+                    peakPtX = px
+                    peakPtY = vY
+                }
+            }
+            fillPath.lineTo(pRight, pBottom)
+            fillPath.close()
+
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(38, 0, 255, 204)
+                style = Paint.Style.FILL
+            }
+            canvas.drawPath(fillPath, fillPaint)
+
+            val accStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(175, 255, 152, 0)
+                style = Paint.Style.STROKE
+                strokeWidth = 1.2f
+            }
+            canvas.drawPath(accPath, accStroke)
+
+            val velStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#00FFCC")
+                style = Paint.Style.STROKE
+                strokeWidth = 2.0f
+            }
+            canvas.drawPath(velPath, velStroke)
+
+            // Punto destacado de Velocidad Pico
+            paint.color = Color.parseColor("#00FFCC")
+            canvas.drawCircle(peakPtX, peakPtY, 3.5f, paint)
+            textPaint.color = Color.WHITE
+            textPaint.textSize = 7.0f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            val vpTag = "VP ${String.format(Locale.US, "%.2f", peakVelocity)} m/s"
+            val tagX = (peakPtX - textPaint.measureText(vpTag) / 2f).coerceIn(pLeft + 4f, pRight - textPaint.measureText(vpTag) - 4f)
+            canvas.drawText(vpTag, tagX, (peakPtY - 6f).coerceAtLeast(pTop + 9f), textPaint)
+
+            // Etiquetas de tiempo en eje X
+            textPaint.color = Color.parseColor("#94A3B8")
+            textPaint.textSize = 6.8f
+            textPaint.typeface = Typeface.DEFAULT
+            val totalSec = (tMax - tMin) / 1000.0
+            canvas.drawText("0.0s", pLeft, chartBottom - 4f, textPaint)
+            canvas.drawText(String.format(Locale.US, "%.1fs", totalSec / 2.0), pLeft + pW / 2f - 10f, chartBottom - 4f, textPaint)
+            val endStr = String.format(Locale.US, "%.1fs", totalSec)
+            canvas.drawText(endStr, pRight - textPaint.measureText(endStr), chartBottom - 4f, textPaint)
+        }
 
         // 8. Sello de agua sutil en Versión Gratis y Pie de Página
         if (!isPro) {
