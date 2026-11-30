@@ -288,9 +288,13 @@ object VBTAnalyzer {
         handsFarFrameCount = 0
     }
 
-    fun anchorCurrentBarAt(center: Offset) {
+    fun anchorCurrentBarAt(center: Offset, timestampMs: Long? = null) {
         currentBarX = center.x
         currentBarY = center.y
+        previousY = center.y
+        previousTime = timestampMs
+        velocityHistory.clear()
+        consecutiveUpwardFrames = 0
     }
 
     /**

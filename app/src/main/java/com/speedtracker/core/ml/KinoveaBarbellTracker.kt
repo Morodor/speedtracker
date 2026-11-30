@@ -66,11 +66,16 @@ class KinoveaBarbellTracker {
     var calibratedRadius: Float = 62f
         private set
 
+    var anchorOriginCenter: Offset = Offset.Zero
+        private set
+
     var currentCenter: Offset = Offset.Zero
         private set
     var currentVelocity: Offset = Offset.Zero
         private set
     var lastConfidence: Float = 1.0f
+        private set
+    var didReacquireOnLastFrame: Boolean = false
         private set
     private var consecutiveLostFrames = 0
 
@@ -235,16 +240,21 @@ class KinoveaBarbellTracker {
         extractPlateColorAndHub(bW, bH, snappedX, snappedY)
 
         currentCenter = Offset(snappedX.toFloat(), snappedY.toFloat())
+        anchorOriginCenter = currentCenter
         currentVelocity = Offset.Zero
         lastConfidence = 1.0f
+        didReacquireOnLastFrame = false
         consecutiveLostFrames = 0
         isInitialized = true
     }
 
     /**
-     * Rastrea el centro exacto del disco en el fotograma actual mediante búsqueda multizona en 2 etapas.
+     * Rastrea el centro exacto del disco en el fotograma actual mediante búsqueda multizona en 2 etapas,
+     * más recuperación automática en el corredor vertical completo cuando un tirón explosivo o cruce
+     * temporal frente a la cámara saca al disco de la ventana local.
      */
     fun trackFrame(bitmap: Bitmap): Offset {
+        didReacquireOnLastFrame = false
         if (!isInitialized || anchorTemplate == null) {
             return currentCenter
         }
@@ -253,15 +263,16 @@ class KinoveaBarbellTracker {
         val bH = bitmap.height
         ensureFrameBuffers(bW, bH, bitmap)
 
-        // Predicción cinemática moderada (0.55) para acompañar tirones explosivos sin sobrepasar el freno en la recepción
-        val maxDy = (calibratedRadius * 1.15f).coerceIn(45f, 140f)
-        val maxDx = (calibratedRadius * 0.55f).coerceIn(20f, 55f)
+        // Ventana vertical ampliada para tirones olímpicos explosivos (hasta ~2.8 m/s desde reposo)
+        val maxDy = (calibratedRadius * 1.65f).coerceIn(60f, 185f)
+        val maxDx = (calibratedRadius * 0.65f).coerceIn(24f, 65f)
 
-        val predX = currentCenter.x + (currentVelocity.x * 0.55f).coerceIn(-maxDx, maxDx)
-        val predY = currentCenter.y + (currentVelocity.y * 0.55f).coerceIn(-maxDy, maxDy)
+        val predX = currentCenter.x + (currentVelocity.x * 0.60f).coerceIn(-maxDx, maxDx)
+        val predY = currentCenter.y + (currentVelocity.y * 0.60f).coerceIn(-maxDy, maxDy)
 
-        val searchRx = (calibratedRadius * 0.45f).toInt().coerceIn(24, 48)
-        val searchRy = (calibratedRadius * 0.85f).toInt().coerceIn(36, 90)
+        val searchRx = (calibratedRadius * 0.55f).toInt().coerceIn(28, 60)
+        val searchRy = (calibratedRadius * 1.35f).toInt().coerceIn(52, 140)
+        val coarseStep = if (searchRy > 88) 4 else 3
 
         val margin = (calibratedRadius * 0.48f).toInt().coerceAtLeast(templateHalfW + 2)
         val minSearchX = (predX - searchRx).toInt().coerceIn(margin, bW - margin - 1)
@@ -275,38 +286,40 @@ class KinoveaBarbellTracker {
 
         val invSearchRy = 1f / searchRy.toFloat()
 
-        // Etapa 1: Búsqueda gruesa multizona (paso de 3 píxeles)
+        // Etapa 1: Búsqueda gruesa multizona
         var cy = minSearchY
         while (cy <= maxSearchY) {
             var cx = minSearchX
             while (cx <= maxSearchX) {
                 val baseScore = computeMultiZoneScore(bW, bH, cx, cy, includeZncc = false)
                 val dist = hypot((cx - predX).toDouble(), (cy - predY).toDouble()).toFloat()
-                val score = baseScore - (dist * invSearchRy * 0.03f)
+                val score = baseScore - (dist * invSearchRy * 0.025f)
                 if (score > bestCoarseScore) {
                     bestCoarseScore = score
                     bestX = cx
                     bestY = cy
                 }
-                cx += 3
+                cx += coarseStep
             }
-            cy += 3
+            cy += coarseStep
         }
 
         // Etapa 2: Refinamiento fino a 1 píxel alrededor del mejor candidato incluyendo ZNCC del buje
-        val fineMinX = (bestX - 4).coerceAtLeast(minSearchX)
-        val fineMaxX = (bestX + 4).coerceAtMost(maxSearchX)
-        val fineMinY = (bestY - 4).coerceAtLeast(minSearchY)
-        val fineMaxY = (bestY + 4).coerceAtMost(maxSearchY)
+        val fineMinX = (bestX - coarseStep).coerceAtLeast(minSearchX)
+        val fineMaxX = (bestX + coarseStep).coerceAtMost(maxSearchX)
+        val fineMinY = (bestY - coarseStep).coerceAtLeast(minSearchY)
+        val fineMaxY = (bestY + coarseStep).coerceAtMost(maxSearchY)
 
         var bestFineScore = -1e9f
+        var bestPureScore = 0f
         for (fy in fineMinY..fineMaxY) {
             for (fx in fineMinX..fineMaxX) {
                 val fullScore = computeMultiZoneScore(bW, bH, fx, fy, includeZncc = true)
                 val dist = hypot((fx - predX).toDouble(), (fy - predY).toDouble()).toFloat()
-                val score = fullScore - (dist * invSearchRy * 0.03f)
+                val score = fullScore - (dist * invSearchRy * 0.025f)
                 if (score > bestFineScore) {
                     bestFineScore = score
+                    bestPureScore = fullScore
                     bestX = fx
                     bestY = fy
                 }
@@ -319,14 +332,44 @@ class KinoveaBarbellTracker {
         val sTop = computeMultiZoneScore(bW, bH, bestX, (bestY - 1).coerceAtLeast(minSearchY), includeZncc = true)
         val sBottom = computeMultiZoneScore(bW, bH, bestX, (bestY + 1).coerceAtMost(maxSearchY), includeZncc = true)
 
-        val denomX = (sLeft - 2f * bestFineScore + sRight)
+        val denomX = (sLeft - 2f * bestPureScore + sRight)
         val subX = if (abs(denomX) > 1e-4f) ((sLeft - sRight) / (2f * denomX)).coerceIn(-0.5f, 0.5f) else 0f
 
-        val denomY = (sTop - 2f * bestFineScore + sBottom)
+        val denomY = (sTop - 2f * bestPureScore + sBottom)
         val subY = if (abs(denomY) > 1e-4f) ((sTop - sBottom) / (2f * denomY)).coerceIn(-0.5f, 0.5f) else 0f
 
         val targetX = bestX + subX
         val targetY = bestY + subY
+
+        val conf = bestPureScore.coerceIn(0f, 1f)
+        val lateralJump = abs(targetX - currentCenter.x)
+        val isLocalWeakOrSuspicious = conf < 0.48f || (lateralJump > calibratedRadius * 1.15f && conf < 0.62f)
+
+        // Etapa 4: Re-adquisición en el corredor vertical completo si la señal local cayó o quedó atrapada en el piso
+        if (isLocalWeakOrSuspicious) {
+            val corridorResult = searchVerticalCorridor(bW, bH, margin)
+            if (corridorResult != null) {
+                val (rx, ry, rScore) = corridorResult
+                val neededScore = if (conf < 0.34f) 0.46f else (conf + 0.10f).coerceAtLeast(0.52f)
+                if (rScore >= neededScore) {
+                    val jumpDist = hypot((rx - currentCenter.x).toDouble(), (ry - currentCenter.y).toDouble()).toFloat()
+                    currentCenter = Offset(rx, ry)
+                    currentVelocity = Offset.Zero
+                    lastConfidence = rScore.coerceIn(0f, 1f)
+                    consecutiveLostFrames = 0
+                    didReacquireOnLastFrame = jumpDist > calibratedRadius * 1.1f
+                    return currentCenter
+                }
+            }
+        }
+
+        lastConfidence = conf
+        if (conf < 0.34f || (lateralJump > calibratedRadius * 1.15f && conf < 0.62f)) {
+            // Oclusión real o cruce frente a la cámara: mantener posición congelada sin corromper currentCenter
+            consecutiveLostFrames++
+            currentVelocity = Offset.Zero
+            return currentCenter
+        }
 
         val instVx = targetX - currentCenter.x
         val instVy = targetY - currentCenter.y
@@ -338,18 +381,83 @@ class KinoveaBarbellTracker {
         currentVelocity = if (movementMag < 0.30f) Offset.Zero else Offset(updatedVx, updatedVy)
 
         val resolvedCenter = Offset(targetX, targetY)
-        val conf = bestFineScore.coerceIn(0f, 1f)
-        lastConfidence = conf
-        val lateralJump = abs(targetX - currentCenter.x)
-        if (conf < 0.36f || (lateralJump > calibratedRadius * 1.15f && conf < 0.62f)) {
-            // Oclusión o cruce horizontal en vista lateral: NO corromper currentCenter
-            consecutiveLostFrames++
-            currentVelocity = Offset.Zero
-            return currentCenter
-        }
         currentCenter = resolvedCenter
         consecutiveLostFrames = 0
         return resolvedCenter
+    }
+
+    /**
+     * Escanea todo el corredor vertical de levantamiento (±2.2R alrededor del eje calibrado)
+     * usando la firma cromática y geométrica exacta del disco calibrado para recuperar instantáneamente
+     * la barra si un tirón muy rápido o una oclusión momentánea la sacó de la ventana local.
+     */
+    private fun searchVerticalCorridor(bW: Int, bH: Int, margin: Int): Triple<Float, Float, Float>? {
+        val corridorHalfW = (calibratedRadius * 2.2f).toInt().coerceIn(70, (bW * 0.42f).toInt())
+        val refX = anchorOriginCenter.x
+        val minX = (refX - corridorHalfW).toInt().coerceIn(margin, bW - margin - 1)
+        val maxX = (refX + corridorHalfW).toInt().coerceIn(margin, bW - margin - 1)
+        val minY = margin.coerceIn(0, bH - 1)
+        val maxY = (bH - margin - 1).coerceIn(minY, bH - 1)
+
+        val step = (calibratedRadius * 0.22f).toInt().coerceIn(8, 16)
+        var bestCx = -1
+        var bestCy = -1
+        var bestCoarse = -1e9f
+
+        var y = minY
+        while (y <= maxY) {
+            var x = minX
+            while (x <= maxX) {
+                val s = computeMultiZoneScore(bW, bH, x, y, includeZncc = false)
+                if (s > bestCoarse) {
+                    bestCoarse = s
+                    bestCx = x
+                    bestCy = y
+                }
+                x += step
+            }
+            y += step
+        }
+
+        if (bestCx < 0 || bestCoarse < 0.38f) return null
+
+        val rFine = (step / 2).coerceIn(3, 6)
+        var fxBest = bestCx
+        var fyBest = bestCy
+        var bestFine = -1e9f
+
+        val fMinY = (bestCy - rFine).coerceAtLeast(minY)
+        val fMaxY = (bestCy + rFine).coerceAtMost(maxY)
+        val fMinX = (bestCx - rFine).coerceAtLeast(minX)
+        val fMaxX = (bestCx + rFine).coerceAtMost(maxX)
+
+        for (fy in fMinY..fMaxY step 2) {
+            for (fx in fMinX..fMaxX step 2) {
+                val s = computeMultiZoneScore(bW, bH, fx, fy, includeZncc = true)
+                if (s > bestFine) {
+                    bestFine = s
+                    fxBest = fx
+                    fyBest = fy
+                }
+            }
+        }
+        // Refinamiento final de 1 px alrededor del pico
+        val pMinY = (fyBest - 2).coerceAtLeast(minY)
+        val pMaxY = (fyBest + 2).coerceAtMost(maxY)
+        val pMinX = (fxBest - 2).coerceAtLeast(minX)
+        val pMaxX = (fxBest + 2).coerceAtMost(maxX)
+        for (fy in pMinY..pMaxY) {
+            for (fx in pMinX..pMaxX) {
+                val s = computeMultiZoneScore(bW, bH, fx, fy, includeZncc = true)
+                if (s > bestFine) {
+                    bestFine = s
+                    fxBest = fx
+                    fyBest = fy
+                }
+            }
+        }
+
+        return Triple(fxBest.toFloat(), fyBest.toFloat(), bestFine)
     }
 
     fun getConsecutiveLostFrames(): Int = consecutiveLostFrames

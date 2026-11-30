@@ -456,6 +456,13 @@ object VideoOverlayExporter {
                     glowPaint.strokeWidth = strokeW * 2.5f
                     val segPath = android.graphics.Path()
 
+                    val plateRadiusForJump = if (calibratedPlateRadius != null && calibratedPlateRadius > 10f) {
+                        calibratedPlateRadius * coordScale
+                    } else {
+                        45f * lineDensity
+                    }
+                    val maxSegmentJumpPx = (plateRadiusForJump * 2.2f).coerceAtLeast(110f * lineDensity)
+
                     for (i in 0 until visiblePathPoints.size - 1) {
                         val p0 = visiblePathPoints[(i - 1).coerceAtLeast(0)]
                         val p1 = visiblePathPoints[i]
@@ -468,6 +475,9 @@ object VideoOverlayExporter {
                         val x3 = mapX(p3.x); val y3 = mapY(p3.y)
 
                         val dist = kotlin.math.hypot(x2 - x1, y2 - y1)
+                        val dtSegMs = (p2.timestampMs - p1.timestampMs).coerceAtLeast(0L)
+                        // Evitar unir con líneas rectas falsas tras una oclusión o re-enganche del tracker
+                        if (dtSegMs > 350L || dist > maxSegmentJumpPx) continue
                         if (dist < 1.0f && p2.velocityMps < 0.05) continue
 
                         val cp1X = x1 + (x2 - x0) * 0.20f

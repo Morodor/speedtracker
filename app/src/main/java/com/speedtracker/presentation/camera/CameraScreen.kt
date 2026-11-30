@@ -356,7 +356,7 @@ fun CameraScreen(
                 if (!liveBarbellTracker.isInitialized || needsTrackerReinit) {
                     liveBarbellTracker.initialize(frameBitmap, calCenter, calRadius)
                     needsTrackerReinit = false
-                    VBTAnalyzer.anchorCurrentBarAt(calCenter)
+                    VBTAnalyzer.anchorCurrentBarAt(liveBarbellTracker.currentCenter, timestampMs)
                     velocity = 0.0
                 } else {
                     val prevX = VBTAnalyzer.currentBarX
@@ -364,28 +364,28 @@ fun CameraScreen(
                     val barPos = liveBarbellTracker.trackFrame(frameBitmap)
                     liveTrackerConfidence = liveBarbellTracker.lastConfidence
 
-                    // Guardia Anti-Cruce frente a la cámara (Occlusion Guard):
-                    // Si alguien se cruza frente al lente, la confianza óptica cae o la posición salta de golpe.
-                    // En ese instante congelamos la lectura para no disparar velocidades falsas.
-                    val jumpDist = if (prevX != null && prevY != null) {
-                        kotlin.math.hypot(barPos.x - prevX, barPos.y - prevY)
-                    } else 0f
-                    val maxPlausibleJump = (calRadius * 1.85f).coerceAtLeast(75f)
-
-                    if (liveTrackerConfidence < 0.36f || (prevX != null && jumpDist > maxPlausibleJump)) {
+                    // Si el tracker re-enganchó el disco en el corredor vertical tras un tirón muy rápido u oclusión,
+                    // anclamos sin calcular un salto falso de velocidad en ese único fotograma.
+                    if (liveBarbellTracker.didReacquireOnLastFrame) {
+                        VBTAnalyzer.anchorCurrentBarAt(barPos, timestampMs)
+                        velocity = 0.0
+                    } else if (liveTrackerConfidence < 0.34f) {
+                        // Oclusión real frente a la cámara: congelar lectura y reiniciar referencia temporal
                         if (prevX != null && prevY != null) {
-                            VBTAnalyzer.anchorCurrentBarAt(Offset(prevX, prevY))
-                        }
-                        if (liveBarbellTracker.getConsecutiveLostFrames() >= 4) {
-                            val reDet = com.speedtracker.core.ml.OlympicPlateAutoDetector.detect(frameBitmap, null)
-                            if (kotlin.math.abs(reDet.center.x - calCenter.x) < calRadius * 2.5f) {
-                                liveBarbellTracker.reAnchor(reDet.center)
-                                VBTAnalyzer.anchorCurrentBarAt(reDet.center)
-                            }
+                            VBTAnalyzer.anchorCurrentBarAt(Offset(prevX, prevY), timestampMs)
                         }
                         velocity = 0.0
                     } else {
-                        velocity = VBTAnalyzer.processBarPosition(barPos.x, barPos.y, timestampMs)
+                        val jumpDist = if (prevX != null && prevY != null) {
+                            kotlin.math.hypot(barPos.x - prevX, barPos.y - prevY)
+                        } else 0f
+                        val maxPlausibleJump = (calRadius * 2.2f).coerceAtLeast(100f)
+                        if (prevX != null && jumpDist > maxPlausibleJump) {
+                            VBTAnalyzer.anchorCurrentBarAt(barPos, timestampMs)
+                            velocity = 0.0
+                        } else {
+                            velocity = VBTAnalyzer.processBarPosition(barPos.x, barPos.y, timestampMs)
+                        }
                     }
                 }
             }
@@ -451,6 +451,8 @@ fun CameraScreen(
         }
     }
 
+    val cameraAnalysisExecutor = remember { java.util.concurrent.Executors.newSingleThreadExecutor() }
+
     val cameraController = remember {
         androidx.camera.view.LifecycleCameraController(context).apply {
             cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
@@ -460,7 +462,7 @@ fun CameraScreen(
                 CameraController.VIDEO_CAPTURE
             )
             setImageAnalysisAnalyzer(
-                ContextCompat.getMainExecutor(context),
+                cameraAnalysisExecutor,
                 PoseAnalyzer { pose, frameBitmap, frameWidth, frameHeight ->
                     if (simulatedVideoUri == null) {
                         processLiveFrame(
@@ -510,6 +512,12 @@ fun CameraScreen(
         }
     }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            cameraAnalysisExecutor.shutdownNow()
+        }
+    }
+
     fun toggleRecording(boxW: Float = 0f, boxH: Float = 0f) {
         if (isRecording) {
             activeRecording?.stop()
@@ -526,7 +534,6 @@ fun CameraScreen(
             val outputOptions = FileOutputOptions.Builder(videoFile).build()
             val audioConfig = AudioConfig.AUDIO_DISABLED
 
-            recordingStartTimestampMs = System.currentTimeMillis()
             liveRecordedTrackingPoints.clear()
 
             try {
@@ -537,6 +544,8 @@ fun CameraScreen(
                 ) { recordEvent ->
                     when (recordEvent) {
                         is VideoRecordEvent.Start -> {
+                            recordingStartTimestampMs = System.currentTimeMillis()
+                            liveRecordedTrackingPoints.clear()
                             isRecording = true
                         }
                         is VideoRecordEvent.Finalize -> {
