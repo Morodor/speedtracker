@@ -11,8 +11,8 @@ android {
         applicationId = "com.speedtracker"
         minSdk = 24
         targetSdk = 34
-        versionCode = 72
-        versionName = "2.2.13"
+        versionCode = 73
+        versionName = "2.2.14"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -41,6 +41,7 @@ android {
         create("playstore") {
             dimension = "env"
             applicationId = "com.vbtlab.app"
+            versionName = "1.0.0"
         }
     }
 

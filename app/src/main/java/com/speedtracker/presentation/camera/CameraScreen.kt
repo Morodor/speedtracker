@@ -241,6 +241,9 @@ fun CameraScreen(
     // Estados del Simulador en Vivo con Video de Galería
     var simulatedVideoUri by remember { mutableStateOf<Uri?>(null) }
     var simulatedFrameBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var latestLiveBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var latestLivePose by remember { mutableStateOf<Pose?>(null) }
+    var isDetectingLivePlate by remember { mutableStateOf(false) }
     var isSimulationPlaying by remember { mutableStateOf(false) }
     var simulationCurrentTimeMs by remember { mutableLongStateOf(0L) }
     var simulationDurationMs by remember { mutableLongStateOf(0L) }
@@ -264,6 +267,50 @@ fun CameraScreen(
         needsTrackerReinit = true
     }
 
+    fun runAutoDetectLivePlate(boxW: Float, boxH: Float) {
+        if (isDetectingLivePlate || boxW <= 0f || boxH <= 0f) return
+        val sourceBmp = latestLiveBitmap ?: simulatedFrameBitmap
+        if (sourceBmp == null || sourceBmp.isRecycled) {
+            Toast.makeText(context, "Esperando imagen de cámara...", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val bmpCopy = try {
+            sourceBmp.copy(Bitmap.Config.ARGB_8888, false)
+        } catch (_: Exception) {
+            null
+        } ?: return
+        val poseSnapshot = latestLivePose
+        coroutineScope.launch {
+            isDetectingLivePlate = true
+            try {
+                val detected = withContext(Dispatchers.IO) {
+                    com.speedtracker.core.ml.OlympicPlateAutoDetector.detect(bmpCopy, poseSnapshot)
+                }
+                if (detected != null) {
+                    val fW = bmpCopy.width.toFloat().coerceAtLeast(1f)
+                    val fH = bmpCopy.height.toFloat().coerceAtLeast(1f)
+                    val scale = maxOf(boxW / fW, boxH / fH)
+                    val offX = (boxW - fW * scale) / 2f
+                    val offY = (boxH - fH * scale) / 2f
+                    val screenX = (detected.center.x * scale + offX).coerceIn(40f, (boxW - 40f).coerceAtLeast(40f))
+                    val screenY = (detected.center.y * scale + offY).coerceIn(40f, (boxH - 40f).coerceAtLeast(40f))
+                    val screenR = (detected.radiusPx * scale).coerceIn(22f, 220f)
+                    circleCenterScreen = Offset(screenX, screenY)
+                    circleRadiusPx = screenR
+                    applyPlateCalibration(boxW, boxH)
+                    Toast.makeText(context, "Disco detectado automáticamente ⚡", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "No se detectó el disco. Ajusta el círculo manualmente.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Exception) {
+                Toast.makeText(context, "No se pudo auto-detectar el disco.", Toast.LENGTH_SHORT).show()
+            } finally {
+                if (!bmpCopy.isRecycled) bmpCopy.recycle()
+                isDetectingLivePlate = false
+            }
+        }
+    }
+
     // Procesador unificado de cada fotograma en tiempo real (usado tanto por la Cámara Real como por el Simulador de Galería)
     fun processLiveFrame(
         pose: Pose?,
@@ -274,6 +321,8 @@ fun CameraScreen(
     ) {
         cameraFrameWidth = frameWidth
         cameraFrameHeight = frameHeight
+        if (frameBitmap != null) latestLiveBitmap = frameBitmap
+        if (pose != null) latestLivePose = pose
 
         val tStartNs = System.nanoTime()
         var velocity: Double? = null
@@ -990,29 +1039,58 @@ fun CameraScreen(
                         }
                     }
 
-                    // Botón Fijar y pasar a Grabar o Simular en Vivo
-                    Button(
-                        onClick = {
-                            applyPlateCalibration(screenBoxW, screenBoxH)
-                            isCalibratingPlate = false
-                            if (simulatedVideoUri != null) {
-                                isSimulationPlaying = true
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF00FFCC),
-                            contentColor = Color.Black
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(36.dp)
+                    // Fila de 2 botones: Fijar | Detección Automática
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = if (simulatedVideoUri != null) "▶ Fijar Disco e Iniciar Prueba en Vivo" else "Fijar y Grabar ✓",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp
-                        )
+                        Button(
+                            onClick = {
+                                applyPlateCalibration(screenBoxW, screenBoxH)
+                                isCalibratingPlate = false
+                                if (simulatedVideoUri != null) {
+                                    isSimulationPlaying = true
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF00FFCC),
+                                contentColor = Color.Black
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                        ) {
+                            Text(
+                                text = if (simulatedVideoUri != null) "▶ Fijar e Iniciar" else "Fijar ✓",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                maxLines = 1
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { runAutoDetectLivePlate(screenBoxW, screenBoxH) },
+                            enabled = !isDetectingLivePlate,
+                            border = BorderStroke(1.dp, Color(0xFF00FFCC)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color(0xFF15202B),
+                                contentColor = Color(0xFF00FFCC)
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                        ) {
+                            Text(
+                                text = if (isDetectingLivePlate) "Detectando..." else "Detección Automática",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             } else {
@@ -1766,7 +1844,8 @@ fun CameraScreen(
             )
         }
 
-        // Diálogo para solicitar datos del informe antes de exportar el video
+        // Diálogo para solicitar datos del informe antes de exportar el video y PDF robusto
+        var generatedLivePdfFile by remember { mutableStateOf<File?>(null) }
         if (showExportDataDialog && lastRecordedVideoUri != null) {
             ExportReportDataDialog(
                 initialAthleteName = activeUser?.name ?: "",
@@ -1780,11 +1859,20 @@ fun CameraScreen(
                         isExportingVideo = true
                         exportProgress = 0f
                         try {
-                            val exportDir = File(context.cacheDir, "videos").apply { mkdirs() }
-                            val outputFile = File(exportDir, "SpeedTracker_Export_${System.currentTimeMillis()}.mp4")
+                            val savedVideosDir = File(context.filesDir, "saved_videos").apply { mkdirs() }
+                            val sanitizedAthlete = athleteName.replace(" ", "_").replace(Regex("[^a-zA-Z0-9_]"), "")
+                            val outputFile = File(savedVideosDir, "Video_${sanitizedAthlete}_${System.currentTimeMillis()}.mp4")
                             val best = repsList.maxByOrNull { it.peakVelocity }
-                            val bestPeak = best?.peakVelocity ?: 0.0
-                            val bestMean = best?.meanVelocity ?: 0.0
+                            val bestPeak = (best?.peakVelocity ?: 0.0).coerceAtLeast(
+                                liveRecordedTrackingPoints.maxOfOrNull { it.velocityMps } ?: 0.0
+                            )
+                            val bestMean = (best?.meanVelocity ?: (bestPeak * 0.72))
+                            val vmpVel = (bestMean * 1.06).coerceAtMost(bestPeak)
+                            val exModel = VBTExerciseModel.values().find {
+                                it.displayName.equals(exerciseName, ignoreCase = true) ||
+                                    it.shortName.equals(exerciseName, ignoreCase = true)
+                            } ?: VBTExerciseModel.CLEAN_FLOOR
+
                             val metricSummary = "$exerciseName • ${loadKg.toInt()} kg • VP: ${String.format(Locale.US, "%.2f", bestPeak)} m/s"
 
                             val finalVideoFile = VideoOverlayExporter.exportVideoWithOverlay(
@@ -1804,9 +1892,57 @@ fun CameraScreen(
                                 onProgress = { p -> exportProgress = p }
                             )
 
-                            // Guardar en el perfil del atleta
                             val targetUser = userRepository.getUsers().find { it.name.equals(athleteName, ignoreCase = true) }
                                 ?: userRepository.saveUser(athleteName, 75.0)
+                            val bodyW = targetUser.bodyWeightKg.takeIf { it > 20.0 } ?: 75.0
+                            val refVel = if (exModel.usesPeakVelocity) bestPeak else vmpVel
+                            val est1RM = exModel.estimateOneRM(loadKg, bestPeak, vmpVel)
+                            val pct1RM = exModel.calculatePercentOneRM(bestPeak, vmpVel)
+                            val peakForce = loadKg * 9.81 * 1.35
+                            val peakPower = peakForce * bestPeak
+                            val relWatts = peakPower / bodyW
+                            val workJ = loadKg * 9.81 * 0.65
+
+                            val pdfFile = if (com.speedtracker.data.AppSubscriptionManager.canGeneratePdf(context)) {
+                                try {
+                                    val generated = com.speedtracker.core.report.BiomechanicalPdfReportGenerator.generateReport(
+                                        context = context,
+                                        videoUri = lastRecordedVideoUri!!,
+                                        athleteName = targetUser.name,
+                                        athleteWeightKg = bodyW,
+                                        exerciseName = exerciseName,
+                                        exerciseFamily = exModel.family.label,
+                                        loadKg = loadKg,
+                                        peakVelocity = bestPeak,
+                                        meanVelocity = bestMean,
+                                        vmpVelocity = vmpVel,
+                                        concentricDurationMs = 850L,
+                                        timeToPeakMs = 380L,
+                                        rfdNPerSec = (peakForce / 0.38).toInt(),
+                                        peakPowerWatts = peakPower,
+                                        relativeWattsPerKg = relWatts,
+                                        peakForceN = peakForce,
+                                        workJoules = workJ,
+                                        estimatedOneRM = est1RM,
+                                        pctOneRM = pct1RM,
+                                        horizontalDeviationCm = null,
+                                        trackingPoints = liveRecordedTrackingPoints.toList(),
+                                        trimStartMs = 0L,
+                                        trimEndMs = 0L,
+                                        repsList = repsList.toList(),
+                                        exerciseSequenceNames = emptyList(),
+                                        exerciseMvt = exModel.mvt,
+                                        isDarkTheme = true,
+                                        coachName = com.speedtracker.data.AppSubscriptionManager.getCoachName(context),
+                                        isPro = com.speedtracker.data.AppSubscriptionManager.isPro(context)
+                                    )
+                                    com.speedtracker.data.AppSubscriptionManager.recordPdfGenerated(context)
+                                    generated
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                    null
+                                }
+                            } else null
 
                             userRepository.saveSession(
                                 Session(
@@ -1816,22 +1952,33 @@ fun CameraScreen(
                                     result = bestPeak,
                                     timestamp = System.currentTimeMillis(),
                                     meanVelocity = bestMean,
+                                    vmpVelocity = vmpVel,
                                     loadKg = loadKg,
+                                    powerWatts = peakPower,
+                                    powerWattsPerKg = relWatts,
+                                    peakForceN = peakForce,
+                                    workJoules = workJ,
+                                    estimatedOneRM = est1RM,
+                                    pctOneRM = pct1RM,
+                                    pdfReportPath = pdfFile?.absolutePath,
                                     videoExportPath = finalVideoFile.absolutePath
                                 )
                             )
 
-                            val summary = buildString {
-                                append("⚡ VBTLab - Informe de Video VBT\n")
-                                append("Atleta: $athleteName\n")
-                                append("Ejercicio: $exerciseName\n")
-                                append("Carga en Barra: ${loadKg.toInt()} kg\n")
-                                append("Repeticiones: ${repsList.size}\n")
-                                append("Mejor VP (Pico): ${String.format(Locale.US, "%.2f", bestPeak)} m/s\n")
-                                append("Mejor VM (Media): ${String.format(Locale.US, "%.2f", bestMean)} m/s\n")
+                            if (pdfFile != null) {
+                                generatedLivePdfFile = pdfFile
+                            } else {
+                                val summary = buildString {
+                                    append("⚡ VBTLab - Informe de Video VBT\n")
+                                    append("Atleta: ${targetUser.name}\n")
+                                    append("Ejercicio: $exerciseName\n")
+                                    append("Carga en Barra: ${loadKg.toInt()} kg\n")
+                                    append("Repeticiones: ${repsList.size}\n")
+                                    append("Mejor VP (Pico): ${String.format(Locale.US, "%.2f", bestPeak)} m/s\n")
+                                    append("Mejor VM (Media): ${String.format(Locale.US, "%.2f", bestMean)} m/s\n")
+                                }
+                                shareRecordedVideo(context, Uri.fromFile(finalVideoFile), summary)
                             }
-
-                            shareRecordedVideo(context, Uri.fromFile(finalVideoFile), summary)
                         } catch (e: Exception) {
                             e.printStackTrace()
                             android.widget.Toast.makeText(context, "Aviso exportación: ${e.localizedMessage}", android.widget.Toast.LENGTH_LONG).show()
@@ -1842,6 +1989,18 @@ fun CameraScreen(
                     }
                 }
             )
+        }
+
+        generatedLivePdfFile?.let { pdf ->
+            if (pdf.exists()) {
+                com.speedtracker.presentation.history.SavedPdfReportDialog(
+                    pdfFile = pdf,
+                    title = "Informe Biomecánico • Medición en Vivo",
+                    onDismiss = { generatedLivePdfFile = null }
+                )
+            } else {
+                generatedLivePdfFile = null
+            }
         }
 
         // Overlay de Progreso al Exportar Video con Telemetría
@@ -1891,8 +2050,10 @@ fun OneRMCalculatorDialog(
     onDismiss: () -> Unit,
     onApplyLoad: (Double) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedExercise by remember { mutableStateOf(VBTExerciseModel.SNATCH_FLOOR) }
     var inputLoadText by remember { mutableStateOf(currentLoadKg.toInt().toString()) }
+    var showExercisePopup by remember { mutableStateOf(false) }
 
     val load = inputLoadText.toDoubleOrNull() ?: currentLoadKg
     val estimated1RM = selectedExercise.estimateOneRM(load, currentBestVelocity, currentBestVelocity)
@@ -1936,32 +2097,46 @@ fun OneRMCalculatorDialog(
                 )
 
                 Text("Ejercicio:", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    onClick = { showExercisePopup = true },
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFF1B232D),
+                    border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    listOf(
-                        VBTExerciseModel.SNATCH_FLOOR,
-                        VBTExerciseModel.POWER_SNATCH,
-                        VBTExerciseModel.CLEAN_FLOOR,
-                        VBTExerciseModel.SQUAT,
-                        VBTExerciseModel.BENCH_PRESS,
-                        VBTExerciseModel.DEADLIFT
-                    ).forEach { ex ->
-                        FilterChip(
-                            selected = selectedExercise == ex,
-                            onClick = { selectedExercise = ex },
-                            label = { Text(ex.displayName, style = MaterialTheme.typography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = Color(0xFF1B232D),
-                                labelColor = Color(0xFFCBD5E1),
-                                selectedContainerColor = Color(0xFF00FFCC),
-                                selectedLabelColor = Color.Black
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = com.speedtracker.data.ExerciseRepository.getDisplayName(context, selectedExercise),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
                             )
+                            Text(
+                                text = "${selectedExercise.family.label} • MVT ${String.format(Locale.US, "%.2f", selectedExercise.mvt)} m/s",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 10.5.sp
+                            )
+                        }
+                        Text(
+                            text = "Cambiar ▾",
+                            color = Color(0xFF00FFCC),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
                         )
                     }
+                }
+
+                if (showExercisePopup) {
+                    com.speedtracker.presentation.components.ExercisePickerPopupDialog(
+                        selectedExercise = selectedExercise,
+                        onSelectExercise = { selectedExercise = it },
+                        onDismiss = { showExercisePopup = false }
+                    )
                 }
 
                 Surface(

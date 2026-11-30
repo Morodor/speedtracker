@@ -43,9 +43,13 @@ fun ExportReportDataDialog(
     }
     var loadKgText by remember { mutableStateOf(initialLoadKg.toInt().toString()) }
     var exerciseName by remember { mutableStateOf(initialExerciseName) }
+    var showExercisePopup by remember { mutableStateOf(false) }
 
-    val commonExercises = remember {
-        com.speedtracker.core.math.VBTExerciseModel.values().map { it.displayName }
+    val selectedModel = remember(exerciseName) {
+        com.speedtracker.core.math.VBTExerciseModel.values().find {
+            it.displayName.equals(exerciseName, ignoreCase = true) ||
+                it.shortName.equals(exerciseName, ignoreCase = true)
+        } ?: com.speedtracker.core.math.VBTExerciseModel.CLEAN_FLOOR
     }
 
     val quickLoads = listOf(40, 50, 60, 70, 80, 90, 100, 110, 120)
@@ -273,7 +277,7 @@ fun ExportReportDataDialog(
                     }
                 }
 
-                // 3. Campo: Ejercicio
+                // 3. Campo: Ejercicio (Pop-up igual al análisis de video)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "🏋️ EJERCICIO",
@@ -283,34 +287,48 @@ fun ExportReportDataDialog(
                         letterSpacing = 0.8.sp
                     )
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Surface(
+                        onClick = { showExercisePopup = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF202731),
+                        border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        commonExercises.forEach { ex ->
-                            val isSelected = exerciseName.equals(ex, ignoreCase = true)
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (isSelected) Color(0xFF00FFCC) else Color(0xFF26303C),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) Color(0xFF00FFCC) else Color(0xFF3B4858)
-                                ),
-                                modifier = Modifier.clickable {
-                                    exerciseName = ex
-                                }
-                            ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = ex,
-                                    color = if (isSelected) Color.Black else Color.LightGray,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    text = exerciseName,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp
+                                )
+                                Text(
+                                    text = "${selectedModel.family.label} • MVT ${String.format(Locale.US, "%.2f", selectedModel.mvt)} m/s",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp
                                 )
                             }
+                            Text(
+                                text = "Cambiar ▾",
+                                color = Color(0xFF00FFCC),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
                         }
+                    }
+
+                    if (showExercisePopup) {
+                        ExercisePickerPopupDialog(
+                            selectedExercise = selectedModel,
+                            onSelectExercise = { chosen ->
+                                exerciseName = chosen.displayName
+                            },
+                            onDismiss = { showExercisePopup = false }
+                        )
                     }
                 }
 
