@@ -24,38 +24,27 @@ enum class VoiceCoachProfile(
     val defaultNormalTemplate: String,
     val defaultSlowCutoffTemplate: String
 ) {
-    COACH_OLIMPICO(
-        id = "COACH",
-        displayName = "Coach Olímpico",
-        subtitle = "Técnico y directo",
-        emoji = "🏋️",
-        pitch = 0.96f,
-        speechRate = 1.08f,
-        defaultFastTemplate = "¡Excelente explosividad! {vel}",
-        defaultNormalTemplate = "{vel}",
-        defaultSlowCutoffTemplate = "{vel}. ¡Atención, umbral del {loss} por ciento alcanzado, fin de serie!"
-    ),
-    MOTIVADOR_INTENSO(
-        id = "MOTIVADOR",
-        displayName = "Coach Exigente",
-        subtitle = "Feedback intenso y enérgico",
-        emoji = "🔥",
-        pitch = 0.85f,
+    VOZ_HOMBRE(
+        id = "HOMBRE",
+        displayName = "Voz Hombre",
+        subtitle = "Solo velocidad • Tono masculino",
+        emoji = "👨",
+        pitch = 0.84f,
         speechRate = 1.12f,
-        defaultFastTemplate = "¡Potencia pura! {vel}, ¡esa barra voló!",
-        defaultNormalTemplate = "¡{vel}! ¡Mantén la aceleración hasta el final!",
-        defaultSlowCutoffTemplate = "¡{vel}! ¡Bajaste {loss} por ciento de velocidad, corta la serie ahora!"
-    ),
-    SOLO_NUMEROS(
-        id = "NUMEROS",
-        displayName = "Solo Velocidad",
-        subtitle = "Lectura rápida de competencia",
-        emoji = "⚡",
-        pitch = 1.0f,
-        speechRate = 1.15f,
         defaultFastTemplate = "{vel}",
         defaultNormalTemplate = "{vel}",
-        defaultSlowCutoffTemplate = "{vel}, menos {loss} por ciento"
+        defaultSlowCutoffTemplate = "{vel}"
+    ),
+    VOZ_MUJER(
+        id = "MUJER",
+        displayName = "Voz Mujer",
+        subtitle = "Solo velocidad • Tono femenino",
+        emoji = "👩",
+        pitch = 1.16f,
+        speechRate = 1.12f,
+        defaultFastTemplate = "{vel}",
+        defaultNormalTemplate = "{vel}",
+        defaultSlowCutoffTemplate = "{vel}"
     ),
     MUTED(
         id = "MUTED",
@@ -71,7 +60,7 @@ enum class VoiceCoachProfile(
 
     companion object {
         fun fromId(id: String?): VoiceCoachProfile {
-            return values().find { it.id == id } ?: COACH_OLIMPICO
+            return values().find { it.id == id } ?: VOZ_HOMBRE
         }
     }
 }
@@ -88,7 +77,7 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         }
 
     var currentProfile: VoiceCoachProfile
-        get() = VoiceCoachProfile.fromId(prefs.getString("selected_voice_profile", VoiceCoachProfile.COACH_OLIMPICO.id))
+        get() = VoiceCoachProfile.fromId(prefs.getString("selected_voice_profile", VoiceCoachProfile.VOZ_HOMBRE.id))
         set(profile) {
             prefs.edit().putString("selected_voice_profile", profile.id).apply()
             applyVoiceProfileSettings(profile)
@@ -123,28 +112,34 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    private fun selectBestSpanishVoice() {
+    private fun selectBestSpanishVoice(isMale: Boolean = currentProfile == VoiceCoachProfile.VOZ_HOMBRE) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             try {
                 val voices: Set<Voice>? = tts?.voices
                 if (!voices.isNullOrEmpty()) {
                     val esVoices = voices.filter { v ->
-                        v.locale.language.equals("es", ignoreCase = true) &&
-                            (v.locale.country.equals("MX", ignoreCase = true) ||
-                             v.locale.country.equals("US", ignoreCase = true) ||
-                             v.name.contains("es-us", ignoreCase = true) ||
-                             v.name.contains("es-mx", ignoreCase = true))
+                        v.locale.language.equals("es", ignoreCase = true)
                     }
-                    val preferredMale = esVoices.firstOrNull { v ->
-                        v.name.contains("male", ignoreCase = true) ||
-                        v.name.contains("-eed", ignoreCase = true) ||
-                        v.name.contains("-sfb", ignoreCase = true) ||
-                        v.name.contains("-b-", ignoreCase = true) ||
-                        v.name.contains("-d-", ignoreCase = true)
+                    val preferred = if (isMale) {
+                        esVoices.firstOrNull { v ->
+                            v.name.contains("male", ignoreCase = true) ||
+                            v.name.contains("-eed", ignoreCase = true) ||
+                            v.name.contains("-sfb", ignoreCase = true) ||
+                            v.name.contains("-b-", ignoreCase = true) ||
+                            v.name.contains("-d-", ignoreCase = true)
+                        }
+                    } else {
+                        esVoices.firstOrNull { v ->
+                            v.name.contains("female", ignoreCase = true) ||
+                            v.name.contains("-esd", ignoreCase = true) ||
+                            v.name.contains("-eef", ignoreCase = true) ||
+                            v.name.contains("-a-", ignoreCase = true) ||
+                            v.name.contains("-c-", ignoreCase = true)
+                        }
                     } ?: esVoices.firstOrNull()
 
-                    if (preferredMale != null) {
-                        tts?.voice = preferredMale
+                    if (preferred != null) {
+                        tts?.voice = preferred
                     }
                 }
             } catch (e: Exception) {
@@ -154,6 +149,9 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
     }
 
     private fun applyVoiceProfileSettings(profile: VoiceCoachProfile) {
+        if (profile != VoiceCoachProfile.MUTED) {
+            selectBestSpanishVoice(isMale = profile == VoiceCoachProfile.VOZ_HOMBRE)
+        }
         tts?.setPitch(profile.pitch)
         tts?.setSpeechRate(profile.speechRate)
     }
@@ -237,28 +235,7 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         applyVoiceProfileSettings(profile)
 
         val spokenVelocity = formatVelocityForSpeech(velocity)
-        val lossVal = (if (lossPercent > 0.5) lossPercent else (targetLossPercent ?: 20.0)).roundToInt()
-
-        val rawTemplate = when {
-            isCutoffReached -> getSlowCutoffTemplate(profile)
-            velocity >= fastRepThresholdMps -> getFastTemplate(profile)
-            else -> {
-                val baseNormal = getNormalTemplate(profile)
-                if (profile == VoiceCoachProfile.COACH_OLIMPICO && lossPercent >= 5.0 && !baseNormal.contains("{loss}")) {
-                    "$baseNormal, fatiga $lossVal por ciento"
-                } else {
-                    baseNormal
-                }
-            }
-        }
-
-        val text = rawTemplate
-            .replace("{vel}", spokenVelocity)
-            .replace("{loss}", lossVal.toString())
-
-        if (text.isNotBlank()) {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vbt_speed")
-        }
+        tts?.speak(spokenVelocity, TextToSpeech.QUEUE_FLUSH, null, "vbt_speed")
     }
 
     fun speakCutoffAlert() {

@@ -280,10 +280,17 @@ object VBTAnalyzer {
         lowestInflectionY = null
         currentBarX = center.x
         currentBarY = center.y
+        currentRepPath.clear()
+        lastCompletedRepPath.clear()
         initialHandsPos = null
         plateOffset = null
         previousDisplacementY = 25f
         handsFarFrameCount = 0
+    }
+
+    fun anchorCurrentBarAt(center: Offset) {
+        currentBarX = center.x
+        currentBarY = center.y
     }
 
     /**

@@ -268,6 +268,7 @@ object VideoOverlayExporter {
         sourceFrameHeight: Int? = null,
         startMs: Long? = null,
         endMs: Long? = null,
+        fadingTrailDurationMs: Long? = null,
         onProgress: (Float) -> Unit
     ): File = withContext(Dispatchers.Main) {
         if (outputFile.exists()) outputFile.delete()
@@ -444,17 +445,22 @@ object VideoOverlayExporter {
                 }
 
                 // 3. Dibujar Trayectoria Dinámica de la Barra (Bar Path suavizado con Catmull-Rom Bezier)
-                if (pointsUpToNow.size > 1) {
+                val visiblePathPoints = if (fadingTrailDurationMs != null && fadingTrailDurationMs > 0L) {
+                    pointsUpToNow.filter { currentMs - it.timestampMs <= fadingTrailDurationMs }
+                } else {
+                    pointsUpToNow
+                }
+                if (visiblePathPoints.size > 1) {
                     val strokeW = 8.5f * lineDensity
                     linePaint.strokeWidth = strokeW
                     glowPaint.strokeWidth = strokeW * 2.5f
                     val segPath = android.graphics.Path()
 
-                    for (i in 0 until pointsUpToNow.size - 1) {
-                        val p0 = pointsUpToNow[(i - 1).coerceAtLeast(0)]
-                        val p1 = pointsUpToNow[i]
-                        val p2 = pointsUpToNow[i + 1]
-                        val p3 = pointsUpToNow[(i + 2).coerceAtMost(pointsUpToNow.lastIndex)]
+                    for (i in 0 until visiblePathPoints.size - 1) {
+                        val p0 = visiblePathPoints[(i - 1).coerceAtLeast(0)]
+                        val p1 = visiblePathPoints[i]
+                        val p2 = visiblePathPoints[i + 1]
+                        val p3 = visiblePathPoints[(i + 2).coerceAtMost(visiblePathPoints.lastIndex)]
 
                         val x0 = mapX(p0.x); val y0 = mapY(p0.y)
                         val x1 = mapX(p1.x); val y1 = mapY(p1.y)
@@ -480,14 +486,19 @@ object VideoOverlayExporter {
                             else -> Color.parseColor("#00E5FF")                   // Cyan fase controlada
                         }
 
-                        // Resplandor translúcido más intenso
-                        glowPaint.color = Color.argb(105, Color.red(segColor), Color.green(segColor), Color.blue(segColor))
+                        val fadeFactor = if (fadingTrailDurationMs != null && fadingTrailDurationMs > 0L) {
+                            (1f - ((currentMs - p2.timestampMs).coerceAtLeast(0L).toFloat() / fadingTrailDurationMs.toFloat())).coerceIn(0.06f, 1f)
+                        } else 1f
+
+                        // Resplandor translúcido más intenso (con desvanecimiento si aplica)
+                        glowPaint.color = Color.argb((105 * fadeFactor).toInt(), Color.red(segColor), Color.green(segColor), Color.blue(segColor))
                         canvas.drawPath(segPath, glowPaint)
 
-                        // Línea central sólida más gruesa
-                        linePaint.color = segColor
+                        // Línea central sólida más gruesa (con desvanecimiento si aplica)
+                        linePaint.color = Color.argb((255 * fadeFactor).toInt(), Color.red(segColor), Color.green(segColor), Color.blue(segColor))
                         canvas.drawPath(segPath, linePaint)
                     }
+                    linePaint.alpha = 255
 
                     // Marcador visual permanente en la trayectoria física donde se alcanzó la Máxima Velocidad
                     if (peakKinematicSample != null && peakKinematicSample.velocityMps > 0.20) {

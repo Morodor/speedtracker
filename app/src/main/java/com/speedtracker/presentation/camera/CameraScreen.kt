@@ -263,6 +263,7 @@ fun CameraScreen(
         } else {
             VBTAnalyzer.setCalibratedPlate(center, circleRadiusPx)
         }
+        livePathPoints = emptyList()
         isPlateCalibrated = true
         needsTrackerReinit = true
     }
@@ -340,24 +341,27 @@ fun CameraScreen(
                 if (!liveBarbellTracker.isInitialized || needsTrackerReinit) {
                     liveBarbellTracker.initialize(frameBitmap, calCenter, calRadius)
                     needsTrackerReinit = false
-                }
-                val prevX = VBTAnalyzer.currentBarX
-                val prevY = VBTAnalyzer.currentBarY
-                val barPos = liveBarbellTracker.trackFrame(frameBitmap)
-                liveTrackerConfidence = liveBarbellTracker.lastConfidence
-
-                // Guardia Anti-Cruce frente a la cámara (Occlusion Guard):
-                // Si alguien se cruza frente al lente, la confianza óptica cae o la posición salta de golpe.
-                // En ese instante congelamos la lectura para no disparar velocidades falsas.
-                val jumpDist = if (prevX != null && prevY != null) {
-                    kotlin.math.hypot(barPos.x - prevX, barPos.y - prevY)
-                } else 0f
-                val maxPlausibleJump = (calRadius * 2.35f).coerceAtLeast(95f)
-
-                if (liveTrackerConfidence < 0.21f || (prevX != null && jumpDist > maxPlausibleJump)) {
+                    VBTAnalyzer.anchorCurrentBarAt(calCenter)
                     velocity = 0.0
                 } else {
-                    velocity = VBTAnalyzer.processBarPosition(barPos.x, barPos.y, timestampMs)
+                    val prevX = VBTAnalyzer.currentBarX
+                    val prevY = VBTAnalyzer.currentBarY
+                    val barPos = liveBarbellTracker.trackFrame(frameBitmap)
+                    liveTrackerConfidence = liveBarbellTracker.lastConfidence
+
+                    // Guardia Anti-Cruce frente a la cámara (Occlusion Guard):
+                    // Si alguien se cruza frente al lente, la confianza óptica cae o la posición salta de golpe.
+                    // En ese instante congelamos la lectura para no disparar velocidades falsas.
+                    val jumpDist = if (prevX != null && prevY != null) {
+                        kotlin.math.hypot(barPos.x - prevX, barPos.y - prevY)
+                    } else 0f
+                    val maxPlausibleJump = (calRadius * 2.35f).coerceAtLeast(95f)
+
+                    if (liveTrackerConfidence < 0.21f || (prevX != null && jumpDist > maxPlausibleJump)) {
+                        velocity = 0.0
+                    } else {
+                        velocity = VBTAnalyzer.processBarPosition(barPos.x, barPos.y, timestampMs)
+                    }
                 }
             }
         } else if (pose != null) {
@@ -1889,6 +1893,7 @@ fun CameraScreen(
                                 calibratedPlateRadius = VBTAnalyzer.calibratedPlateRadius,
                                 sourceFrameWidth = cameraFrameWidth,
                                 sourceFrameHeight = cameraFrameHeight,
+                                fadingTrailDurationMs = 1800L,
                                 onProgress = { p -> exportProgress = p }
                             )
 
@@ -2328,9 +2333,6 @@ fun VoiceCoachCustomizationDialog(
 ) {
     val context = LocalContext.current
     var activeProfile by remember { mutableStateOf(currentProfile) }
-    var fastText by remember(activeProfile) { mutableStateOf(audioCoach.getFastTemplate(activeProfile)) }
-    var normalText by remember(activeProfile) { mutableStateOf(audioCoach.getNormalTemplate(activeProfile)) }
-    var slowCutoffText by remember(activeProfile) { mutableStateOf(audioCoach.getSlowCutoffTemplate(activeProfile)) }
 
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
@@ -2338,19 +2340,18 @@ fun VoiceCoachCustomizationDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.88f),
+                .fillMaxWidth(0.92f)
+                .wrapContentHeight(),
             shape = RoundedCornerShape(20.dp),
             color = Color(0xFF11161F),
             border = BorderStroke(1.4.dp, Color(0xFFFF9800))
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -2372,13 +2373,13 @@ fun VoiceCoachCustomizationDialog(
                         }
                         Column {
                             Text(
-                                "Coach de Voz en Vivo",
+                                "Voz en Vivo",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
                             )
                             Text(
-                                "Activo: ${activeProfile.displayName} • ${activeProfile.subtitle}",
+                                "Solo lectura de velocidad • ${activeProfile.displayName}",
                                 color = Color(0xFFFFB74D),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -2398,261 +2399,75 @@ fun VoiceCoachCustomizationDialog(
 
                 Divider(color = Color(0xFF232E3E), thickness = 1.dp)
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        "1. Elige la Voz del Personaje:",
-                        color = Color(0xFF00FFCC),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    // Lista de Voces Anime + Coach Olímpico
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        VoiceCoachProfile.values().forEach { profile ->
-                            val isSelected = activeProfile == profile
-                            Surface(
-                                onClick = {
-                                    activeProfile = profile
-                                    onProfileSelected(profile)
-                                    fastText = audioCoach.getFastTemplate(profile)
-                                    normalText = audioCoach.getNormalTemplate(profile)
-                                    slowCutoffText = audioCoach.getSlowCutoffTemplate(profile)
-                                    if (profile != VoiceCoachProfile.MUTED) {
-                                        audioCoach.speakPreview(profile, "SLOW")
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) Color(0xFF261E10) else Color(0xFF171F2A),
-                                border = BorderStroke(
-                                    if (isSelected) 1.6.dp else 1.dp,
-                                    if (isSelected) Color(0xFFFF9800) else Color(0xFF273344)
-                                ),
-                                modifier = Modifier.fillMaxWidth()
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VoiceCoachProfile.values().forEach { profile ->
+                        val isSelected = activeProfile == profile
+                        Surface(
+                            onClick = {
+                                activeProfile = profile
+                                onProfileSelected(profile)
+                                if (profile != VoiceCoachProfile.MUTED) {
+                                    audioCoach.speakPreview(profile, "NORMAL")
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) Color(0xFF261E10) else Color(0xFF171F2A),
+                            border = BorderStroke(
+                                if (isSelected) 1.6.dp else 1.dp,
+                                if (isSelected) Color(0xFFFF9800) else Color(0xFF273344)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(profile.emoji, fontSize = 20.sp)
-                                        Column {
-                                            Text(
-                                                profile.displayName,
-                                                color = if (isSelected) Color(0xFFFFB74D) else Color.White,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.5.sp
-                                            )
-                                            Text(
-                                                profile.subtitle,
-                                                color = Color(0xFF94A3B8),
-                                                fontSize = 11.sp
-                                            )
-                                        }
-                                    }
-
-                                    if (profile != VoiceCoachProfile.MUTED) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                activeProfile = profile
-                                                onProfileSelected(profile)
-                                                audioCoach.speakPreview(profile, "SLOW")
-                                            },
-                                            modifier = Modifier.height(30.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                            border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.7f)),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00FFCC))
-                                        ) {
-                                            Text("🔊 Probar", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                                        }
+                                    Text(profile.emoji, fontSize = 20.sp)
+                                    Column {
+                                        Text(
+                                            profile.displayName,
+                                            color = if (isSelected) Color(0xFFFFB74D) else Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                        Text(
+                                            profile.subtitle,
+                                            color = Color(0xFF94A3B8),
+                                            fontSize = 11.sp
+                                        )
                                     }
                                 }
-                            }
-                        }
-                    }
 
-                    // 2. Editor de Frases Personalizadas del Personaje Seleccionado
-                    if (activeProfile != VoiceCoachProfile.MUTED) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Divider(color = Color(0xFF232E3E), thickness = 1.dp)
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "2. Personalizar Frases de ${activeProfile.displayName}:",
-                                    color = Color(0xFF00FFCC),
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "Usa {vel} para que diga la velocidad y {loss} para el % de fatiga.",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 10.5.sp
-                                )
-                            }
-
-                            TextButton(
-                                onClick = {
-                                    audioCoach.resetProfileToDefault(activeProfile)
-                                    fastText = audioCoach.getFastTemplate(activeProfile)
-                                    normalText = audioCoach.getNormalTemplate(activeProfile)
-                                    slowCutoffText = audioCoach.getSlowCutoffTemplate(activeProfile)
-                                    Toast.makeText(context, "Frases originales restauradas", Toast.LENGTH_SHORT).show()
-                                }
-                            ) {
-                                Text("Restaurar", color = Color(0xFFFF9800), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-
-                        // Campo 1: Cuando estás BAJO EL UMBRAL / FATIGA ALCANZADA
-                        Surface(
-                            color = Color(0xFF191F2A),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.6f))
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "🚨 Bajo el Umbral / Límite de Fatiga:",
-                                        color = Color(0xFFFF5252),
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    TextButton(
+                                if (profile != VoiceCoachProfile.MUTED) {
+                                    OutlinedButton(
                                         onClick = {
-                                            audioCoach.saveCustomTemplates(activeProfile, fastText, normalText, slowCutoffText)
-                                            audioCoach.speakPreview(activeProfile, "SLOW")
+                                            activeProfile = profile
+                                            onProfileSelected(profile)
+                                            audioCoach.speakPreview(profile, "NORMAL")
                                         },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(26.dp)
+                                        modifier = Modifier.height(30.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.7f)),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00FFCC))
                                     ) {
-                                        Text("🔊 Escuchar", color = Color(0xFF00FFCC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text("🔊 Probar", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                OutlinedTextField(
-                                    value = slowCutoffText,
-                                    onValueChange = { slowCutoffText = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = Color(0xFFFF5252),
-                                        unfocusedBorderColor = Color(0xFF334155)
-                                    )
-                                )
-                            }
-                        }
-
-                        // Campo 2: Repetición Explosiva / Rápida
-                        Surface(
-                            color = Color(0xFF191F2A),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.5f))
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "⚡ Repetición Explosiva (Alta Velocidad):",
-                                        color = Color(0xFF00FFCC),
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            audioCoach.saveCustomTemplates(activeProfile, fastText, normalText, slowCutoffText)
-                                            audioCoach.speakPreview(activeProfile, "FAST")
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(26.dp)
-                                    ) {
-                                        Text("🔊 Escuchar", color = Color(0xFF00FFCC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                OutlinedTextField(
-                                    value = fastText,
-                                    onValueChange = { fastText = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = Color(0xFF00FFCC),
-                                        unfocusedBorderColor = Color(0xFF334155)
-                                    )
-                                )
-                            }
-                        }
-
-                        // Campo 3: Repetición Normal
-                        Surface(
-                            color = Color(0xFF191F2A),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f))
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "✅ Repetición Normal en Zona:",
-                                        color = Color(0xFF38BDF8),
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            audioCoach.saveCustomTemplates(activeProfile, fastText, normalText, slowCutoffText)
-                                            audioCoach.speakPreview(activeProfile, "NORMAL")
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(26.dp)
-                                    ) {
-                                        Text("🔊 Escuchar", color = Color(0xFF00FFCC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                OutlinedTextField(
-                                    value = normalText,
-                                    onValueChange = { normalText = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = Color(0xFF38BDF8),
-                                        unfocusedBorderColor = Color(0xFF334155)
-                                    )
-                                )
                             }
                         }
                     }
                 }
 
-                // Botón Guardar Voz y Frases
                 Button(
                     onClick = {
-                        if (activeProfile != VoiceCoachProfile.MUTED) {
-                            audioCoach.saveCustomTemplates(activeProfile, fastText, normalText, slowCutoffText)
-                        }
                         onProfileSelected(activeProfile)
                         Toast.makeText(
                             context,
@@ -2670,7 +2485,7 @@ fun VoiceCoachCustomizationDialog(
                         .fillMaxWidth()
                         .height(44.dp)
                 ) {
-                    Text("Guardar Voz y Mensajes", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    Text("Guardar Voz", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                 }
             }
         }
