@@ -399,17 +399,24 @@ fun ExportReportDataDialog(
                 // Botones de acción
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp),
+                            .weight(0.34f)
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, Color(0xFF3B4858))
                     ) {
-                        Text("Cancelar", color = Color.LightGray)
+                        Text(
+                            text = "Cancelar",
+                            color = Color.LightGray,
+                            fontSize = 12.5.sp,
+                            maxLines = 1
+                        )
                     }
 
                     Button(
@@ -425,17 +432,24 @@ fun ExportReportDataDialog(
                             }
                         },
                         modifier = Modifier
-                            .weight(1.3f)
-                            .height(46.dp),
+                            .weight(0.66f)
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF00FFCC),
                             contentColor = Color.Black
                         )
                     ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Generar Video + PDF", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Generar Video + Informe",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            lineHeight = 15.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
                     }
                 }
             }
