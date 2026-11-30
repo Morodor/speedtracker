@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VBTLab — Velocidad de Barra &amp; Biomecánica VBT</title>
+  <meta name="description" content="VBTLab transforma tu teléfono en un laboratorio portátil de Entrenamiento Basado en la Velocidad (VBT): PV, VMP, Potencia, 1RM, trayectoria de barra y salto vertical." />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <style>
+    :root {
+      --bg: #0a0f16;
+      --surface: #121a24;
+      --surface-2: #182230;
+      --border: #243244;
+      --cyan: #00ffcc;
+      --cyan-dim: rgba(0, 255, 204, 0.12);
+      --amber: #ffb300;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top center, #11222d 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    header {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 22px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.25rem;
+      color: var(--cyan);
+    }
+    .brand img { width: 40px; height: 40px; border-radius: 10px; }
+    nav { display: flex; gap: 22px; font-size: 0.95rem; font-weight: 600; }
+    nav a { color: var(--muted); }
+    nav a:hover { color: var(--cyan); }
+    .hero {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 64px 24px 48px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 40px;
+      align-items: center;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 255, 204, 0.35);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(2.1rem, 4vw, 3.2rem);
+      line-height: 1.12;
+      margin-bottom: 18px;
+      font-weight: 800;
+    }
+    h1 span { color: var(--cyan); }
+    .hero p {
+      color: var(--muted);
+      font-size: 1.08rem;
+      margin-bottom: 28px;
+      max-width: 560px;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 14px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.96rem;
+      transition: transform 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary { background: var(--cyan); color: #061014; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .hero-card img { width: 150px; height: 150px; border-radius: 28px; margin-bottom: 16px; }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+    }
+    .stat strong { display: block; color: var(--cyan); font-size: 1.05rem; }
+    .stat span { font-size: 0.75rem; color: var(--muted); }
+    section {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 48px 24px;
+    }
+    h2 {
+      font-size: 1.75rem;
+      margin-bottom: 8px;
+    }
+    .section-sub { color: var(--muted); margin-bottom: 28px; }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+    .card h3 { color: var(--cyan); font-size: 1.08rem; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 0.94rem; }
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .price-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px;
+    }
+    .price-card.pro {
+      border-color: var(--amber);
+      background: linear-gradient(180deg, #1b1810 0%, var(--surface) 100%);
+    }
+    .price-tag { font-size: 1.9rem; font-weight: 800; margin: 10px 0 4px; color: var(--cyan); }
+    .price-card.pro .price-tag { color: var(--amber); }
+    .price-card ul { list-style: none; margin-top: 16px; display: grid; gap: 8px; color: #cbd5e1; font-size: 0.94rem; }
+    .privacy-box {
+      background: var(--surface);
+      border: 1px solid rgba(0, 255, 204, 0.35);
+      border-radius: 18px;
+      padding: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    footer {
+      max-width: 1100px;
+      margin: 24px auto 0;
+      padding: 26px 24px 40px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    @media (max-width: 820px) {
+      .hero { grid-template-columns: 1fr; padding-top: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="VBTLab Logo" />
+      <span>VBTLab</span>
+    </div>
+    <nav>
+      <a href="#funciones">Funciones</a>
+      <a href="#planes">Planes</a>
+      <a href="privacy.html">Privacidad</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <span class="badge">⚡ Android • Procesamiento 100% Local</span>
+        <h1>Tu laboratorio portátil de <span>Velocidad de Barra (VBT)</span></h1>
+        <p>
+          Mide velocidad pico, velocidad media propulsiva, potencia, fuerza, 1RM y salto vertical usando solo la cámara de tu teléfono. Sin sensores externos ni suscripciones mensuales.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#planes">Ver VBTLab Pro • USD 9.99</a>
+          <a class="btn btn-secondary" href="privacy.html">Política de Privacidad</a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <img src="logo.png" alt="VBTLab App Icon" />
+        <h3>Morodor Studio</h3>
+        <p style="color: var(--muted); font-size: 0.9rem;">Validado con modelos científicos de González-Badillo, Sánchez-Medina y Suchomel.</p>
+        <div class="stat-grid">
+          <div class="stat"><strong>+40</strong><span>Ejercicios</span></div>
+          <div class="stat"><strong>m/s &amp; W</strong><span>Telemetría</span></div>
+          <div class="stat"><strong>100%</strong><span>Local</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="funciones">
+      <h2>¿Qué mide VBTLab?</h2>
+      <p class="section-sub">Diseñado para entrenadores de halterofilia, powerlifting y preparación física.</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>📹 Trayectoria de Barra &amp; Curvas</h3>
+          <p>Calibra el disco olímpico (45 cm) y obtén seguimiento cuadro a cuadro, curvas de velocidad/aceleración y exportación de video MP4 con HUD.</p>
+        </div>
+        <div class="card">
+          <h3>📊 Métricas de Fuerza y 1RM</h3>
+          <p>Calcula PV, VM, VMP, Potencia Pico (W y W/kg), Fuerza (N), RFD, Trabajo (J), Desviación Horizontal y estimación de 1RM en tiempo real.</p>
+        </div>
+        <div class="card">
+          <h3>📄 Informes PDF Profesionales</h3>
+          <p>Genera reportes biomecánicos con 4 fotogramas clave, interpretación técnica y prescripción de carga para la siguiente serie.</p>
+        </div>
+        <div class="card">
+          <h3>⚡ Medición Rápida en Vivo</h3>
+          <p>Feedback instantáneo de velocidad durante la serie con Coach de Voz y alertas por pérdida de velocidad.</p>
+        </div>
+        <div class="card">
+          <h3>🔗 Secuencias Complex</h3>
+          <p>Evalúa múltiples levantamientos en un mismo video (ej. Clean + Front Squat + Jerk) con tabla comparativa por movimiento.</p>
+        </div>
+        <div class="card">
+          <h3>🦘 Salto Vertical (CMJ / SJ / DJ)</h3>
+          <p>Mide altura de salto, tiempo de vuelo y Reactividad (RSI) desde video con la misma precisión.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="planes">
+      <h2>Simple y transparente: sin mensualidades</h2>
+      <p class="section-sub">Comienza gratis y desbloquea todo para siempre con un único pago.</p>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <h3>Versión Gratis</h3>
+          <div class="price-tag">$0</div>
+          <p style="color: var(--muted); font-size: 0.9rem;">Ideal para probar la app y medir tus propios levantamientos.</p>
+          <ul>
+            <li>✓ Importar videos de galería y grabar desde cámara</li>
+            <li>✓ Hasta 2 perfiles de atleta</li>
+            <li>✓ Últimas 5 sesiones en historial + vista rápida de Datos</li>
+            <li>✓ Hasta 3 informes PDF diarios (con sello versión gratis)</li>
+          </ul>
+        </div>
+        <div class="price-card pro">
+          <h3>VBTLab Pro</h3>
+          <div class="price-tag">USD 9.99</div>
+          <p style="color: var(--muted); font-size: 0.9rem;">Pago único de lanzamiento • Acceso de por vida, sin mensualidades.</p>
+          <ul>
+            <li>✓ Atletas ilimitados e historial completo</li>
+            <li>✓ Comparar Evolución e Informe de Evolución del Atleta</li>
+            <li>✓ Medición Rápida en Vivo con Coach de Voz</li>
+            <li>✓ Secuencias Complex multi-movimiento</li>
+            <li>✓ PDFs ilimitados y videos MP4 limpios con tu nombre de Entrenador</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="privacy-box">
+        <div>
+          <h3 style="margin-bottom: 6px;">🔒 Privacidad 100% Local</h3>
+          <p style="color: var(--muted); font-size: 0.95rem;">VBTLab no sube tus videos ni tus datos a servidores externos. Todo se procesa y guarda únicamente en tu dispositivo.</p>
+        </div>
+        <a class="btn btn-secondary" href="privacy.html">Leer Política de Privacidad</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>© 2026 Morodor Studio — VBTLab</span>
+    <span><a href="privacy.html">Política de Privacidad</a> • <a href="https://github.com/Morodor/speedtracker">GitHub</a></span>
+  </footer>
+</body>
+</html>

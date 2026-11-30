@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidad — VBTLab</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <style>
+    :root {
+      --bg: #0a0f16;
+      --surface: #121a24;
+      --border: #243244;
+      --cyan: #00ffcc;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      padding: 32px 20px;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--cyan); font-size: 1.15rem; }
+    .brand img { width: 34px; height: 34px; border-radius: 8px; }
+    a { color: var(--cyan); text-decoration: none; }
+    h1 { font-size: 1.8rem; margin-bottom: 6px; }
+    .date { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+    h2 { color: var(--cyan); font-size: 1.15rem; margin: 22px 0 8px; }
+    p, li { color: #cbd5e1; font-size: 0.96rem; }
+    ul { padding-left: 20px; display: grid; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top">
+      <div class="brand">
+        <img src="logo.png" alt="VBTLab" />
+        <span>VBTLab • Morodor Studio</span>
+      </div>
+      <a href="index.html">← Volver al inicio</a>
+    </div>
+
+    <h1>Política de Privacidad</h1>
+    <p class="date">Última actualización: 29 de noviembre de 2026</p>
+
+    <p>
+      <strong>VBTLab</strong> (desarrollada por <strong>Morodor Studio</strong>) es una aplicación de análisis biomecánico y entrenamiento basado en la velocidad (VBT) diseñada con un principio estricto de privacidad local.
+    </p>
+
+    <h2>1. Procesamiento y Almacenamiento 100% Local</h2>
+    <ul>
+      <li>Todos los videos grabados o importados, fotogramas analizados, trayectorias de barra, perfiles de atletas, nombre del entrenador, sesiones e informes PDF generados se procesan y almacenan <strong>exclusivamente en el almacenamiento local de tu dispositivo</strong>.</li>
+      <li>VBTLab <strong>no recopila, sube, transmite ni vende</strong> datos personales, videos ni métricas biométricas a servidores propios ni de terceros.</li>
+    </ul>
+
+    <h2>2. Permisos del Dispositivo</h2>
+    <ul>
+      <li><strong>Cámara (CAMERA) y Micrófono (RECORD_AUDIO):</strong> se utilizan únicamente cuando el usuario decide grabar levantamientos o activar la medición rápida en vivo dentro de la aplicación.</li>
+      <li><strong>Internet (INTERNET):</strong> se utiliza únicamente para procesar la compra opcional de <em>VBTLab Pro</em> a través de Google Play Billing y para abrir enlaces científicos de referencia (PubMed / DOI) cuando el usuario pulsa sobre ellos.</li>
+    </ul>
+
+    <h2>3. Compras Integradas (Google Play Billing)</h2>
+    <p>
+      El desbloqueo opcional de <strong>VBTLab Pro</strong> (pago único) se gestiona íntegramente mediante la pasarela segura de <strong>Google Play Store</strong>. Morodor Studio no recibe ni almacena información de tarjetas de crédito ni datos bancarios del usuario.
+    </p>
+
+    <h2>4. Retención y Eliminación de Datos</h2>
+    <p>
+      Dado que toda la información reside en tu dispositivo, puedes eliminar perfiles de atletas, sesiones, videos exportados o informes PDF directamente desde la aplicación en cualquier momento, o eliminar todos los datos desinstalando la aplicación.
+    </p>
+
+    <h2>5. Contacto</h2>
+    <p>
+      Si tienes preguntas sobre esta Política de Privacidad o sobre el funcionamiento de VBTLab, puedes contactarnos a través de la ficha oficial de la aplicación en Google Play Store o en nuestro repositorio en <a href="https://github.com/Morodor/speedtracker">GitHub (Morodor/speedtracker)</a>.
+    </p>
+  </div>
+</body>
+</html>
