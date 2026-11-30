@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#090e14" />
   <title>VBTLab &#8212; Velocidad de Barra &amp; Biomec&#225;nica VBT</title>
-  <meta name="description" content="VBTLab transforma tu tel&#233;fono en un laboratorio port&#225;til de Entrenamiento Basado en la Velocidad (VBT): PV, VMP, Potencia, Fuerza, 1RM, trayectoria de barra y salto vertical." />
+  <meta name="description" content="VBTLab transforma tu tel&#233;fono en un laboratorio port&#225;til de Entrenamiento Basado en la Velocidad (VBT): PV, VMP, Potencia, Fuerza, 1RM y trayectoria de barra." />
 
   <!-- Open Graph / WhatsApp / Redes Sociales -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="VBTLab &#8226; Morodor Studio" />
   <meta property="og:url" content="https://morodor.github.io/vbtlab-web/" />
   <meta property="og:title" content="VBTLab &#8212; Velocidad de Barra &amp; Biomec&#225;nica VBT" />
-  <meta property="og:description" content="Mide velocidad pico, VMP, potencia, fuerza, 1RM y salto vertical desde tu c&#225;mara. Procesamiento 100% local." />
+  <meta property="og:description" content="Mide velocidad pico, VMP, potencia, fuerza, 1RM y trayectoria de barra desde tu c&#225;mara. Procesamiento 100% local." />
   <meta property="og:image" content="https://morodor.github.io/vbtlab-web/og-preview.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1024" />
   <meta property="og:image:height" content="500" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="VBTLab &#8212; Velocidad de Barra &amp; Biomec&#225;nica VBT" />
-  <meta name="twitter:description" content="Mide velocidad pico, VMP, potencia, fuerza, 1RM y salto vertical desde tu c&#225;mara." />
+  <meta name="twitter:description" content="Mide velocidad pico, VMP, potencia, fuerza, 1RM y trayectoria de barra desde tu c&#225;mara." />
   <meta name="twitter:image" content="https://morodor.github.io/vbtlab-web/og-preview.png" />
 
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
@@ -191,6 +191,45 @@
     }
     .shots-grid img:hover { transform: translateY(-4px); }
     .swipe-hint { display: none; color: var(--cyan); font-size: 0.82rem; font-weight: 600; margin-bottom: 10px; }
+    .science-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .paper-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .paper-meta {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .paper-card h3 {
+      font-size: 0.98rem;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .paper-card p {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .paper-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--cyan);
+    }
     .pricing-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -281,6 +320,7 @@
       <nav>
         <a href="#funciones" class="hide-xs">Funciones</a>
         <a href="#capturas">Capturas</a>
+        <a href="#ciencia" class="hide-xs">Ciencia</a>
         <a href="#planes">Planes</a>
         <a href="privacy.html">Privacidad</a>
       </nav>
@@ -293,7 +333,7 @@
         <span class="badge">&#9889; Android &#8226; Procesamiento 100% Local</span>
         <h1>Tu laboratorio port&#225;til de <span>Velocidad de Barra (VBT)</span></h1>
         <p>
-          Mide velocidad pico, velocidad media propulsiva, potencia, fuerza, 1RM y salto vertical usando &#250;nicamente la c&#225;mara de tu tel&#233;fono. Sin encoders costosos ni suscripciones mensuales.
+          Mide velocidad pico, velocidad media propulsiva, potencia, fuerza, 1RM y trayectoria de barra usando &#250;nicamente la c&#225;mara de tu tel&#233;fono. Sin encoders costosos ni suscripciones mensuales.
         </p>
         <div class="cta-row">
           <a class="btn btn-primary" href="#planes">VBTLab Pro &#8226; Pago &#250;nico USD 9.99</a>
@@ -339,8 +379,8 @@
           <p>Analiza m&#250;ltiples movimientos en un mismo video (por ejemplo, Clean + Front Squat + Jerk) con tabla comparativa por fase.</p>
         </div>
         <div class="card">
-          <h3>&#129432; Salto Vertical (CMJ / SJ / DJ)</h3>
-          <p>Eval&#250;a altura de salto, tiempo de vuelo y Reactividad (RSI) desde video con calibraci&#243;n r&#225;pida.</p>
+          <h3>&#128101; Gesti&#243;n de Atletas y Evoluci&#243;n</h3>
+          <p>Registra fichas individuales, marcas personales (PB), historial completo de sesiones y comparativas de progreso entre fechas y cargas.</p>
         </div>
       </div>
     </section>
@@ -354,6 +394,48 @@
         <img src="screenshots/02_metricas.png" alt="Potencia, Fuerza, 1RM y RFD" loading="lazy" />
         <img src="screenshots/03_informe_pdf.png" alt="Informes PDF Profesionales" loading="lazy" />
         <img src="screenshots/04_calibracion.png" alt="Calibraci&#243;n Ol&#237;mpica R&#225;pida" loading="lazy" />
+      </div>
+    </section>
+
+    <section id="ciencia">
+      <h2>Respaldo Cient&#237;fico</h2>
+      <p class="section-sub">Los c&#225;lculos de carga&#8211;velocidad, p&#233;rdida de velocidad y derivados ol&#237;mpicos de VBTLab se fundamentan en publicaciones revisadas por pares.</p>
+      <div class="science-grid">
+        <article class="paper-card">
+          <div>
+            <div class="paper-meta">Gonz&#225;lez-Badillo &amp; S&#225;nchez-Medina (2010)</div>
+            <h3>Movement velocity as a measure of loading intensity in resistance training</h3>
+          </div>
+          <p>Base cient&#237;fica de la relaci&#243;n carga&#8211;velocidad (Ley de Hill) usada para estimar el %1RM mediante Velocidad Media Propulsiva (VMP).</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/20180176/" target="_blank" rel="noopener noreferrer">Int J Sports Med &#8226; PMID: 20180176 &#8599;</a>
+        </article>
+
+        <article class="paper-card">
+          <div>
+            <div class="paper-meta">S&#225;nchez-Medina &amp; Gonz&#225;lez-Badillo (2011)</div>
+            <h3>Velocity loss as an indicator of neuromuscular fatigue during resistance training</h3>
+          </div>
+          <p>Valida la p&#233;rdida porcentual de velocidad intraserie como indicador objetivo de fatiga neuromuscular y metab&#243;lica.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/21311352/" target="_blank" rel="noopener noreferrer">Med Sci Sports Exerc &#8226; PMID: 21311352 &#8599;</a>
+        </article>
+
+        <article class="paper-card">
+          <div>
+            <div class="paper-meta">Pareja-Blanco et al. (2017)</div>
+            <h3>Effects of velocity loss during resistance training on athletic performance</h3>
+          </div>
+          <p>Demuestra que limitar la p&#233;rdida de velocidad al 10&#8211;20% optimiza fuerza y potencia sin generar fatiga residual excesiva.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/27038416/" target="_blank" rel="noopener noreferrer">Scand J Med Sci Sports &#8226; PMID: 27038416 &#8599;</a>
+        </article>
+
+        <article class="paper-card">
+          <div>
+            <div class="paper-meta">Suchomel, Comfort &amp; Stone (2015)</div>
+            <h3>Weightlifting Pulling Derivatives: Rationale for Implementation and Application</h3>
+          </div>
+          <p>Fundamenta el uso de derivados del levantamiento ol&#237;mpico (DLP) y la Velocidad Pico (PV) para medir potencia y triple extensi&#243;n.</p>
+          <a class="paper-link" href="https://doi.org/10.1007/s40279-015-0314-y" target="_blank" rel="noopener noreferrer">Sports Medicine &#8226; DOI &#8599;</a>
+        </article>
       </div>
     </section>
 
@@ -419,7 +501,7 @@
 
   <footer>
     <span>&#169; 2026 Morodor Studio &#8212; VBTLab</span>
-    <span><a href="privacy.html">Pol&#237;tica de Privacidad</a> &#8226; <a href="#planes">VBTLab Pro</a></span>
+    <span><a href="#ciencia">Respaldo Cient&#237;fico</a> &#8226; <a href="privacy.html">Pol&#237;tica de Privacidad</a></span>
   </footer>
 </body>
 </html>
