@@ -89,6 +89,28 @@ fun CameraScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentView = androidx.compose.ui.platform.LocalView.current
+
+    // Mantener pantalla SIEMPRE encendida y sin suspender mientras la cámara en vivo / grabación esté abierta
+    DisposableEffect(currentView) {
+        val prevKeepScreenOn = currentView.keepScreenOn
+        currentView.keepScreenOn = true
+        var ctx: Context? = context
+        var hostActivity: android.app.Activity? = null
+        while (ctx != null) {
+            if (ctx is android.app.Activity) {
+                hostActivity = ctx
+                break
+            }
+            ctx = (ctx as? android.content.ContextWrapper)?.baseContext
+        }
+        hostActivity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        onDispose {
+            currentView.keepScreenOn = prevKeepScreenOn
+            hostActivity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 
     val audioCoach = remember { SpeedAudioCoach(context) }
     DisposableEffect(Unit) {
@@ -210,6 +232,16 @@ fun CameraScreen(
 
     LaunchedEffect(isRecording) {
         if (isRecording) {
+            currentView.keepScreenOn = true
+            var ctx: Context? = context
+            while (ctx != null) {
+                val act = ctx as? android.app.Activity
+                if (act != null) {
+                    act.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    break
+                }
+                ctx = (ctx as? android.content.ContextWrapper)?.baseContext
+            }
             recordingDurationSeconds = 0
             while (isRecording) {
                 delay(1000)
@@ -764,6 +796,7 @@ fun CameraScreen(
             AndroidView(
                 factory = { ctx ->
                     PreviewView(ctx).apply {
+                        keepScreenOn = true
                         scaleType = PreviewView.ScaleType.FILL_CENTER
                         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                         controller = cameraController
