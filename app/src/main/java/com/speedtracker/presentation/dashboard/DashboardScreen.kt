@@ -785,7 +785,7 @@ private fun ServiceInfoDialog(onDismiss: () -> Unit) {
                                 color = Color.White
                             )
                             Text(
-                                text = "Velocidad de Barra • Biomecánica",
+                                text = "Velocidad y Técnica • Biomecánica",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF00E5A3)
                             )

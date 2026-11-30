@@ -338,8 +338,15 @@ class KinoveaBarbellTracker {
         currentVelocity = if (movementMag < 0.30f) Offset.Zero else Offset(updatedVx, updatedVy)
 
         val resolvedCenter = Offset(targetX, targetY)
+        val conf = bestFineScore.coerceIn(0f, 1f)
+        lastConfidence = conf
+        if (conf < 0.34f) {
+            // Oclusión o cruce frente a la cámara: NO corromper currentCenter con el objeto que cruza
+            consecutiveLostFrames++
+            currentVelocity = Offset.Zero
+            return currentCenter
+        }
         currentCenter = resolvedCenter
-        lastConfidence = bestFineScore.coerceIn(0f, 1f)
         consecutiveLostFrames = 0
         return resolvedCenter
     }

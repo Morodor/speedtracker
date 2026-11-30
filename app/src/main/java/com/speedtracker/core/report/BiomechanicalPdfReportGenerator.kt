@@ -220,7 +220,7 @@ object BiomechanicalPdfReportGenerator {
         textPaint.color = Color.parseColor("#00FFCC")
         textPaint.textSize = 14f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("⚡ VBTLAB • VELOCIDAD DE BARRA", 36f, 46f, textPaint)
+        canvas.drawText("⚡ VBTLAB • VELOCIDAD Y TÉCNICA", 36f, 46f, textPaint)
 
         // Subtítulo
         textPaint.color = Color.WHITE
@@ -900,7 +900,7 @@ object BiomechanicalPdfReportGenerator {
         textPaint.textSize = 7.5f
         textPaint.typeface = Typeface.DEFAULT
         val footerText = if (isPro) {
-            "VBTLab • Velocidad de Barra • Validación Científica (González-Badillo / Sánchez-Medina)"
+            "VBTLab • Velocidad y Técnica • Validación Científica (González-Badillo / Sánchez-Medina)"
         } else {
             "Generado con VBTLab (Versión Gratis) • Validación Científica (González-Badillo / Sánchez-Medina)"
         }

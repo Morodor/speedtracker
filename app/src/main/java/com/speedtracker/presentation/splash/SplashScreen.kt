@@ -185,7 +185,7 @@ fun SplashScreen(
 
             // Subtítulo corto y limpio
             Text(
-                text = "VELOCIDAD DE BARRA",
+                text = "VELOCIDAD Y TÉCNICA",
                 style = MaterialTheme.typography.labelSmall.copy(
                     letterSpacing = 2.2.sp,
                     fontWeight = FontWeight.SemiBold

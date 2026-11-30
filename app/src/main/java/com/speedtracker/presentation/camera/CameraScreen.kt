@@ -244,6 +244,7 @@ fun CameraScreen(
     var latestLiveBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var latestLivePose by remember { mutableStateOf<Pose?>(null) }
     var isDetectingLivePlate by remember { mutableStateOf(false) }
+    var isUsingFrontCamera by remember { mutableStateOf(false) }
     var isSimulationPlaying by remember { mutableStateOf(false) }
     var simulationCurrentTimeMs by remember { mutableLongStateOf(0L) }
     var simulationDurationMs by remember { mutableLongStateOf(0L) }
@@ -252,16 +253,17 @@ fun CameraScreen(
     // Función auxiliar para calibrar disco de 45 cm
     fun applyPlateCalibration(boxW: Float, boxH: Float) {
         val center = circleCenterScreen ?: Offset(boxW / 2f, boxH * 0.62f)
+        val effScreenX = if (isUsingFrontCamera && simulatedVideoUri == null) (boxW - center.x) else center.x
         if (cameraFrameWidth > 0 && cameraFrameHeight > 0) {
             val scale = maxOf(boxW / cameraFrameWidth.toFloat(), boxH / cameraFrameHeight.toFloat())
             val offX = (boxW - cameraFrameWidth * scale) / 2f
             val offY = (boxH - cameraFrameHeight * scale) / 2f
-            val frameX = (center.x - offX) / scale
+            val frameX = (effScreenX - offX) / scale
             val frameY = (center.y - offY) / scale
             val frameR = circleRadiusPx / scale
             VBTAnalyzer.setCalibratedPlate(Offset(frameX, frameY), frameR)
         } else {
-            VBTAnalyzer.setCalibratedPlate(center, circleRadiusPx)
+            VBTAnalyzer.setCalibratedPlate(Offset(effScreenX, center.y), circleRadiusPx)
         }
         livePathPoints = emptyList()
         isPlateCalibrated = true
@@ -293,7 +295,9 @@ fun CameraScreen(
                     val scale = maxOf(boxW / fW, boxH / fH)
                     val offX = (boxW - fW * scale) / 2f
                     val offY = (boxH - fH * scale) / 2f
-                    val screenX = (detected.center.x * scale + offX).coerceIn(40f, (boxW - 40f).coerceAtLeast(40f))
+                    val rawScreenX = detected.center.x * scale + offX
+                    val mirScreenX = if (isUsingFrontCamera && simulatedVideoUri == null) (boxW - rawScreenX) else rawScreenX
+                    val screenX = mirScreenX.coerceIn(40f, (boxW - 40f).coerceAtLeast(40f))
                     val screenY = (detected.center.y * scale + offY).coerceIn(40f, (boxH - 40f).coerceAtLeast(40f))
                     val screenR = (detected.radiusPx * scale).coerceIn(22f, 220f)
                     circleCenterScreen = Offset(screenX, screenY)
@@ -355,9 +359,12 @@ fun CameraScreen(
                     val jumpDist = if (prevX != null && prevY != null) {
                         kotlin.math.hypot(barPos.x - prevX, barPos.y - prevY)
                     } else 0f
-                    val maxPlausibleJump = (calRadius * 2.35f).coerceAtLeast(95f)
+                    val maxPlausibleJump = (calRadius * 1.85f).coerceAtLeast(75f)
 
-                    if (liveTrackerConfidence < 0.21f || (prevX != null && jumpDist > maxPlausibleJump)) {
+                    if (liveTrackerConfidence < 0.34f || (prevX != null && jumpDist > maxPlausibleJump)) {
+                        if (prevX != null && prevY != null) {
+                            VBTAnalyzer.anchorCurrentBarAt(Offset(prevX, prevY))
+                        }
                         velocity = 0.0
                     } else {
                         velocity = VBTAnalyzer.processBarPosition(barPos.x, barPos.y, timestampMs)
@@ -425,8 +432,6 @@ fun CameraScreen(
             isCalibratingPlate = true
         }
     }
-
-    var isUsingFrontCamera by remember { mutableStateOf(false) }
 
     val cameraController = remember {
         androidx.camera.view.LifecycleCameraController(context).apply {
@@ -684,7 +689,8 @@ fun CameraScreen(
                 velocity = vbtVelocityResult ?: 0.0,
                 trajectoryPoints = livePathPoints,
                 isConcentric = VBTAnalyzer.isConcentricActive,
-                isEccentric = VBTAnalyzer.isEccentricActive
+                isEccentric = VBTAnalyzer.isEccentricActive,
+                isMirrored = isUsingFrontCamera && simulatedVideoUri == null
             )
 
             if (isCalibratingPlate && !isSimulationPlaying) {
@@ -734,7 +740,8 @@ fun CameraScreen(
                 velocity = vbtVelocityResult ?: 0.0,
                 trajectoryPoints = livePathPoints,
                 isConcentric = VBTAnalyzer.isConcentricActive,
-                isEccentric = VBTAnalyzer.isEccentricActive
+                isEccentric = VBTAnalyzer.isEccentricActive,
+                isMirrored = isUsingFrontCamera && simulatedVideoUri == null
             )
 
             // ── RETÍCULA TÁCTIL PARA CALIBRAR EL DISCO EN VIVO (OPCIÓN A) ──
@@ -2239,7 +2246,8 @@ fun BarPathLiveOverlay(
     velocity: Double,
     trajectoryPoints: List<BarPathPoint>,
     isConcentric: Boolean,
-    isEccentric: Boolean
+    isEccentric: Boolean,
+    isMirrored: Boolean = false
 ) {
     if (frameWidth <= 0 || frameHeight <= 0) return
 
@@ -2252,7 +2260,8 @@ fun BarPathLiveOverlay(
         val offsetY = (canvasHeight - frameHeight * scale) / 2f
 
         fun mapToScreen(x: Float, y: Float): Offset {
-            return Offset(x * scale + offsetX, y * scale + offsetY)
+            val dispX = if (isMirrored) (frameWidth.toFloat() - x) else x
+            return Offset(dispX * scale + offsetX, y * scale + offsetY)
         }
 
         // Línea horizontal dinámica de inicio / despegue (Cero universal de salida)
