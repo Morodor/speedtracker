@@ -340,8 +340,9 @@ class KinoveaBarbellTracker {
         val resolvedCenter = Offset(targetX, targetY)
         val conf = bestFineScore.coerceIn(0f, 1f)
         lastConfidence = conf
-        if (conf < 0.34f) {
-            // Oclusión o cruce frente a la cámara: NO corromper currentCenter con el objeto que cruza
+        val lateralJump = abs(targetX - currentCenter.x)
+        if (conf < 0.36f || (lateralJump > calibratedRadius * 1.15f && conf < 0.62f)) {
+            // Oclusión o cruce horizontal en vista lateral: NO corromper currentCenter
             consecutiveLostFrames++
             currentVelocity = Offset.Zero
             return currentCenter
@@ -349,6 +350,14 @@ class KinoveaBarbellTracker {
         currentCenter = resolvedCenter
         consecutiveLostFrames = 0
         return resolvedCenter
+    }
+
+    fun getConsecutiveLostFrames(): Int = consecutiveLostFrames
+
+    fun reAnchor(center: Offset) {
+        currentCenter = center
+        currentVelocity = Offset.Zero
+        consecutiveLostFrames = 0
     }
 
     /**

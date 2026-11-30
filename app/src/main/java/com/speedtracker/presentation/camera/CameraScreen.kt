@@ -205,6 +205,7 @@ fun CameraScreen(
 
         VBTAnalyzer.onRepCompleted = { rep ->
             repsList = VBTAnalyzer.currentSetReps.toList()
+            val velForVoice = if (audioCoach.speakPeakVelocity) rep.peakVelocity else rep.meanVelocity
             if (rep.isCutoffReached) {
                 isCutoffAlarmActive = true
                 cutoffAlertMessage = if (isLossThresholdEnabled && rep.velocityLossPercent >= targetLossPercent) {
@@ -213,14 +214,14 @@ fun CameraScreen(
                     "🚨 ¡ALTO! VELOCIDAD MÍNIMA ALCANZADA (${String.format(Locale.US, "%.2f", minVelocityThreshold)} m/s)"
                 }
                 audioCoach.speakRepFeedback(
-                    velocity = rep.peakVelocity,
+                    velocity = velForVoice,
                     lossPercent = rep.velocityLossPercent,
                     isCutoffReached = true,
                     targetLossPercent = if (isLossThresholdEnabled) targetLossPercent else null
                 )
             } else {
                 audioCoach.speakRepFeedback(
-                    velocity = rep.peakVelocity,
+                    velocity = velForVoice,
                     lossPercent = rep.velocityLossPercent,
                     isCutoffReached = false
                 )
@@ -361,9 +362,16 @@ fun CameraScreen(
                     } else 0f
                     val maxPlausibleJump = (calRadius * 1.85f).coerceAtLeast(75f)
 
-                    if (liveTrackerConfidence < 0.34f || (prevX != null && jumpDist > maxPlausibleJump)) {
+                    if (liveTrackerConfidence < 0.36f || (prevX != null && jumpDist > maxPlausibleJump)) {
                         if (prevX != null && prevY != null) {
                             VBTAnalyzer.anchorCurrentBarAt(Offset(prevX, prevY))
+                        }
+                        if (liveBarbellTracker.getConsecutiveLostFrames() >= 4) {
+                            val reDet = com.speedtracker.core.ml.OlympicPlateAutoDetector.detect(frameBitmap, null)
+                            if (kotlin.math.abs(reDet.center.x - calCenter.x) < calRadius * 2.5f) {
+                                liveBarbellTracker.reAnchor(reDet.center)
+                                VBTAnalyzer.anchorCurrentBarAt(reDet.center)
+                            }
                         }
                         velocity = 0.0
                     } else {
@@ -2342,6 +2350,7 @@ fun VoiceCoachCustomizationDialog(
 ) {
     val context = LocalContext.current
     var activeProfile by remember { mutableStateOf(currentProfile) }
+    var speakPeak by remember { mutableStateOf(audioCoach.speakPeakVelocity) }
 
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
@@ -2407,6 +2416,46 @@ fun VoiceCoachCustomizationDialog(
                 }
 
                 Divider(color = Color(0xFF232E3E), thickness = 1.dp)
+
+                // Selector de métrica dictada (Velocidad Pico vs Media)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Métrica que dicta la voz:",
+                        color = Color(0xFF00FFCC),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(true to "⚡ Pico (PV)", false to "📊 Media (VM)").forEach { (isPeakOpt, label) ->
+                            val isSel = speakPeak == isPeakOpt
+                            Surface(
+                                onClick = {
+                                    speakPeak = isPeakOpt
+                                    audioCoach.speakPeakVelocity = isPeakOpt
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.22f) else Color(0xFF171F2A),
+                                border = BorderStroke(1.dp, if (isSel) Color(0xFF00FFCC) else Color(0xFF273344)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (isSel) Color(0xFF00FFCC) else Color(0xFFCBD5E1),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     VoiceCoachProfile.values().forEach { profile ->

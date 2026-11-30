@@ -76,6 +76,12 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
             prefs.edit().putFloat("fast_rep_threshold_mps", value.toFloat()).apply()
         }
 
+    var speakPeakVelocity: Boolean
+        get() = prefs.getBoolean("speak_peak_velocity", true)
+        set(value) {
+            prefs.edit().putBoolean("speak_peak_velocity", value).apply()
+        }
+
     var currentProfile: VoiceCoachProfile
         get() = VoiceCoachProfile.fromId(prefs.getString("selected_voice_profile", VoiceCoachProfile.VOZ_HOMBRE.id))
         set(profile) {

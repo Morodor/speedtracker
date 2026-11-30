@@ -59,6 +59,8 @@ fun SettingsScreen() {
     var isPro by remember { mutableStateOf(AppSubscriptionManager.isPro(context)) }
     var showUpgradeDialog by remember { mutableStateOf(false) }
     val remainingFreePdfs = remember(isPro) { AppSubscriptionManager.getRemainingFreePdfsToday(context) }
+    val voicePrefs = remember { context.getSharedPreferences("speed_audio_coach_prefs", Context.MODE_PRIVATE) }
+    var speakPeakVelocity by remember { mutableStateOf(voicePrefs.getBoolean("speak_peak_velocity", true)) }
 
     val papers = remember {
         listOf(
@@ -322,6 +324,51 @@ fun SettingsScreen() {
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Divider(color = Color(0xFF263140))
+
+                        // Métrica dictada por voz en vivo
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    "Métrica dictada por voz",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    if (speakPeakVelocity) "Velocidad Pico (PV) • Olímpico" else "Velocidad Media (VM) • Fuerza",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(true to "Pico (PV)", false to "Media (VM)").forEach { (isPeak, label) ->
+                                    val isSel = speakPeakVelocity == isPeak
+                                    Surface(
+                                        onClick = {
+                                            speakPeakVelocity = isPeak
+                                            voicePrefs.edit().putBoolean("speak_peak_velocity", isPeak).apply()
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (isSel) Color(0xFF00FFCC).copy(alpha = 0.2f) else Color(0xFF222A35),
+                                        border = BorderStroke(1.dp, if (isSel) Color(0xFF00FFCC) else Color(0xFF334155))
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = if (isSel) Color(0xFF00FFCC) else Color(0xFFCBD5E1),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                                         )
                                     }
                                 }
