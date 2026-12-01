@@ -117,15 +117,16 @@ fun DashboardScreen(
         }
     }
 
-    // 2. Grabador de Video Normal desde Cámara -> pasa directo al Trim de Video
+    // 2. Grabador de Video Normal desde Cámara -> pasa directo al Trim de Video (Módulo 1)
     val cameraVideoCaptureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CaptureVideo()
-    ) { success ->
+    ) { _ ->
         val recordedFile = pendingCaptureFile
-        if (success && recordedFile != null && recordedFile.exists() && recordedFile.length() > 0L) {
+        pendingCaptureFile = null
+        if (recordedFile != null && recordedFile.exists() && recordedFile.length() > 0L) {
             onNavigateToVideoAnalysis(Uri.fromFile(recordedFile).toString())
-        } else if (recordedFile != null && recordedFile.exists() && recordedFile.length() > 0L) {
-            onNavigateToVideoAnalysis(Uri.fromFile(recordedFile).toString())
+        } else {
+            recordedFile?.delete()
         }
     }
 
@@ -289,7 +290,17 @@ fun DashboardScreen(
                     icon = Icons.Default.PhotoCamera,
                     accentColor = Color(0xFF00E5FF),
                     containerColor = Color(0xFF101B22),
-                    onClick = onNavigateToCamera,
+                    onClick = {
+                        val hasPermission = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.CAMERA
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (hasPermission) {
+                            launchNormalVideoCamera()
+                        } else {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()

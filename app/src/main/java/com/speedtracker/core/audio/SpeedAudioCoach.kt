@@ -130,6 +130,44 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
+    private fun isVoiceLocallyInstalled(v: Voice): Boolean {
+        if (v.isNetworkConnectionRequired) return false
+        val notInstalled = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true
+        return !notInstalled
+    }
+
+    private fun isMaleVoiceName(rawName: String): Boolean {
+        val n = rawName.lowercase(Locale.US)
+        return (n.contains("male") && !n.contains("female")) ||
+            n.contains("#male") ||
+            n.contains("-esd") ||
+            n.contains("-esf") ||
+            n.contains("-eed") ||
+            n.contains("-eef") ||
+            n.contains("-tpd") ||
+            n.contains("-eee") ||
+            n.contains("-esg") ||
+            n.contains("jorge") ||
+            n.contains("pablo") ||
+            n.contains("diego") ||
+            n.contains("carlos")
+    }
+
+    private fun isFemaleVoiceName(rawName: String): Boolean {
+        val n = rawName.lowercase(Locale.US)
+        return n.contains("female") ||
+            n.contains("#female") ||
+            n.contains("-sfb") ||
+            n.contains("-sfa") ||
+            n.contains("-eea") ||
+            n.contains("-eec") ||
+            n.contains("-esc") ||
+            n.contains("monica") ||
+            n.contains("paulina") ||
+            n.contains("elena") ||
+            n.contains("lucia")
+    }
+
     private fun selectBestSpanishVoice(isMale: Boolean = currentProfile == VoiceCoachProfile.VOZ_HOMBRE): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             try {
@@ -138,34 +176,21 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
                     val esVoices = voices.filter { v ->
                         v.locale.language.equals("es", ignoreCase = true)
                     }
-                    val matchedGender = if (isMale) {
-                        esVoices.firstOrNull { v ->
-                            val n = v.name.lowercase(Locale.US)
-                            (n.contains("male") && !n.contains("female")) ||
-                                n.contains("-esd") ||
-                                n.contains("-eef") ||
-                                n.contains("-tpd") ||
-                                n.contains("-eee") ||
-                                n.contains("#male")
-                        }
+                    // Exigir voz instalada localmente (sin red ni pendiente de descarga) para evitar fallback silencioso
+                    val localEsVoices = esVoices.filter(::isVoiceLocallyInstalled)
+                    val matchedLocalGender = if (isMale) {
+                        localEsVoices.firstOrNull { isMaleVoiceName(it.name) }
                     } else {
-                        esVoices.firstOrNull { v ->
-                            val n = v.name.lowercase(Locale.US)
-                            n.contains("female") ||
-                                n.contains("-sfb") ||
-                                n.contains("-esf") ||
-                                n.contains("-eea") ||
-                                n.contains("-eec") ||
-                                n.contains("-eed") ||
-                                n.contains("#female")
-                        }
+                        localEsVoices.firstOrNull { isFemaleVoiceName(it.name) }
                     }
 
-                    val chosen = matchedGender ?: esVoices.firstOrNull()
+                    val chosen = matchedLocalGender
+                        ?: localEsVoices.firstOrNull()
+                        ?: esVoices.firstOrNull()
                     if (chosen != null) {
                         tts?.voice = chosen
                     }
-                    return matchedGender != null
+                    return matchedLocalGender != null
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -182,12 +207,12 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         }
         val isMale = profile == VoiceCoachProfile.VOZ_HOMBRE
         val foundDedicatedGenderVoice = selectBestSpanishVoice(isMale = isMale)
-        // Si el teléfono ya tiene voz nativa de ese género, mantener timbre natural;
-        // si usa la voz base única del dispositivo, separar con pitch.
+        // Si hay voz masculina local real, reforzar timbre grave natural (0.88);
+        // si el dispositivo solo tiene voz femenina por defecto, bajar pitch a 0.65 para timbre masculino claro.
         val pitchToUse = if (foundDedicatedGenderVoice) {
-            if (isMale) 0.94f else 1.04f
+            if (isMale) 0.88f else 1.05f
         } else {
-            if (isMale) 0.80f else 1.20f
+            if (isMale) 0.65f else 1.15f
         }
         tts?.setPitch(pitchToUse)
         tts?.setSpeechRate(profile.speechRate)

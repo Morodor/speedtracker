@@ -175,14 +175,19 @@ enum class VBTExerciseModel(
 
 object VBTAnalyzer {
 
+    private data class BarSample(val yPx: Float, val timeMs: Long)
+
     private var previousY: Float? = null
     private var previousTime: Long? = null
     private var previousDisplacementY: Float = 25f
     private var handsFarFrameCount: Int = 0
-    
-    // Suavizado de velocidad para mitigar el ruido de IA a altos FPS
-    private val velocityHistory = LinkedList<Double>()
-    private const val WINDOW_SIZE = 5
+
+    // Ventana temporal para calcular velocidad por pendiente de mínimos cuadrados (OLS)
+    // y limitador físico de aceleración máxima para eliminar picos falsos de 1 frame (ej. 3.6–4.0 m/s)
+    private val positionWindow = LinkedList<BarSample>()
+    private var lastSmoothedVelocity: Double = 0.0
+    private const val OLS_WINDOW_MS = 140L
+    private const val MAX_ACCEL_MPS2 = 28.0
 
     // Ratio de calibración (metros por píxel):
     const val DEFAULT_PX_TO_METERS = 0.0024
@@ -293,6 +298,10 @@ object VBTAnalyzer {
         plateOffset = null
         previousDisplacementY = 25f
         handsFarFrameCount = 0
+        previousY = null
+        previousTime = null
+        positionWindow.clear()
+        lastSmoothedVelocity = 0.0
     }
 
     fun anchorCurrentBarAt(center: Offset, timestampMs: Long? = null) {
@@ -300,7 +309,11 @@ object VBTAnalyzer {
         currentBarY = center.y
         previousY = center.y
         previousTime = timestampMs
-        velocityHistory.clear()
+        positionWindow.clear()
+        if (timestampMs != null) {
+            positionWindow.addLast(BarSample(center.y, timestampMs))
+        }
+        lastSmoothedVelocity = 0.0
         consecutiveUpwardFrames = 0
     }
 
@@ -322,7 +335,8 @@ object VBTAnalyzer {
     fun reset() {
         previousY = null
         previousTime = null
-        velocityHistory.clear()
+        positionWindow.clear()
+        lastSmoothedVelocity = 0.0
         currentPeakVelocity = 0.0
         currentMeanVelocity = 0.0
         barPath.clear()
@@ -363,6 +377,8 @@ object VBTAnalyzer {
         maxHorizontalDeviationPx = 0f
         lowestInflectionX = null
         lowestInflectionY = null
+        positionWindow.clear()
+        lastSmoothedVelocity = 0.0
     }
 
     /**
@@ -615,22 +631,56 @@ object VBTAnalyzer {
                 return 0.0
             }
 
+            // Si hubo una pausa o pérdida larga entre frames, reiniciar la ventana temporal
+            if (deltaSeconds > 0.35) {
+                positionWindow.clear()
+                lastSmoothedVelocity = 0.0
+            }
+            if (positionWindow.isEmpty()) {
+                positionWindow.addLast(BarSample(previousY!!, previousTime!!))
+            }
+            positionWindow.addLast(BarSample(barY, timestampMs))
+            while (positionWindow.size > 3 && (timestampMs - positionWindow.first.timeMs) > OLS_WINDOW_MS) {
+                positionWindow.removeFirst()
+            }
+
             // Si la barra SUBE, pxMoved > 0. Si BAJA, pxMoved < 0.
             val pxMoved = previousY!! - barY
-            val rawDisplacementMeters = pxMoved * pxToMetersRatio
-            val rawVelocity = (rawDisplacementMeters / deltaSeconds).coerceIn(-3.5, 4.0)
+            val instantVelocity = ((pxMoved * pxToMetersRatio) / deltaSeconds).coerceIn(-3.5, 4.0)
 
-            // Si veníamos bajando y empezamos a subir con claridad, limpiar muestras negativas del filtro
-            // para no amortiguar artificialmente el inicio explosivo del tirón concéntrico
-            if (!isConcentricActive && pxMoved > 2.0f && rawVelocity > VELOCITY_DEADBAND) {
-                velocityHistory.removeAll { it < 0.0 }
+            // Regresión lineal (OLS) de altura vs tiempo sobre ~140 ms cuando hay >=3 muestras y >=55 ms de ventana
+            val spanMs = positionWindow.last.timeMs - positionWindow.first.timeMs
+            val olsVelocity = if (positionWindow.size >= 3 && spanMs >= 55L) {
+                val t0 = positionWindow.first.timeMs
+                val n = positionWindow.size.toDouble()
+                var sumT = 0.0
+                var sumY = 0.0
+                for (s in positionWindow) {
+                    sumT += (s.timeMs - t0) / 1000.0
+                    sumY += -s.yPx * pxToMetersRatio
+                }
+                val meanT = sumT / n
+                val meanY = sumY / n
+                var varT = 0.0
+                var covTY = 0.0
+                for (s in positionWindow) {
+                    val dt = ((s.timeMs - t0) / 1000.0) - meanT
+                    val dy = (-s.yPx * pxToMetersRatio) - meanY
+                    varT += dt * dt
+                    covTY += dt * dy
+                }
+                if (varT > 1e-6) (covTY / varT).coerceIn(-3.5, 4.0) else instantVelocity
+            } else {
+                instantVelocity
             }
 
-            velocityHistory.addLast(rawVelocity)
-            if (velocityHistory.size > WINDOW_SIZE) {
-                velocityHistory.removeFirst()
-            }
-            val smoothedVelocity = velocityHistory.average()
+            // Limitador físico de tasa de cambio (slew-rate <= 28 m/s²) para evitar saltos por ruido de detección
+            val maxDeltaV = MAX_ACCEL_MPS2 * deltaSeconds.coerceIn(0.01, 0.20)
+            val smoothedVelocity = olsVelocity.coerceIn(
+                lastSmoothedVelocity - maxDeltaV,
+                lastSmoothedVelocity + maxDeltaV
+            )
+            lastSmoothedVelocity = smoothedVelocity
             val filteredVelocity = if (smoothedVelocity > VELOCITY_DEADBAND) smoothedVelocity else 0.0
 
             // 1. Manejo universal de fase concéntrica (subida / tirón)
