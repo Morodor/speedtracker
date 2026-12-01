@@ -124,7 +124,6 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
                 } catch (_: Exception) {}
             }
 
-            selectBestSpanishVoice()
             applyVoiceProfileSettings(currentProfile)
             isReady = true
         }
@@ -136,21 +135,40 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         return !notInstalled
     }
 
+    private fun isLatinAmericanSpanish(v: Voice): Boolean {
+        if (!v.locale.language.equals("es", ignoreCase = true)) return false
+        val country = v.locale.country.uppercase(Locale.US)
+        val nameLower = v.name.lowercase(Locale.US)
+        if (country == "ES" || nameLower.startsWith("es-es")) return false
+        val latamCountries = setOf(
+            "US", "MX", "419", "CL", "AR", "CO", "PE", "VE", "EC",
+            "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "PR"
+        )
+        if (country in latamCountries) return true
+        return nameLower.startsWith("es-us") ||
+            nameLower.startsWith("es-mx") ||
+            nameLower.startsWith("es-419") ||
+            nameLower.startsWith("es-cl") ||
+            nameLower.startsWith("es-ar") ||
+            nameLower.startsWith("es-co")
+    }
+
     private fun isMaleVoiceName(rawName: String): Boolean {
         val n = rawName.lowercase(Locale.US)
         return (n.contains("male") && !n.contains("female")) ||
             n.contains("#male") ||
             n.contains("-esd") ||
             n.contains("-esf") ||
-            n.contains("-eed") ||
-            n.contains("-eef") ||
             n.contains("-tpd") ||
-            n.contains("-eee") ||
-            n.contains("-esg") ||
             n.contains("jorge") ||
             n.contains("pablo") ||
             n.contains("diego") ||
-            n.contains("carlos")
+            n.contains("carlos") ||
+            n.contains("alonso") ||
+            n.contains("-eed") ||
+            n.contains("-eef") ||
+            n.contains("-eee") ||
+            n.contains("-esg")
     }
 
     private fun isFemaleVoiceName(rawName: String): Boolean {
@@ -159,13 +177,37 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
             n.contains("#female") ||
             n.contains("-sfb") ||
             n.contains("-sfa") ||
-            n.contains("-eea") ||
-            n.contains("-eec") ||
+            n.contains("-tpc") ||
             n.contains("-esc") ||
-            n.contains("monica") ||
             n.contains("paulina") ||
+            n.contains("monica") ||
             n.contains("elena") ||
-            n.contains("lucia")
+            n.contains("lucia") ||
+            n.contains("paloma") ||
+            n.contains("-eea") ||
+            n.contains("-eec")
+    }
+
+    private fun voicePreferenceRank(v: Voice, isMale: Boolean): Int {
+        val n = v.name.lowercase(Locale.US)
+        return if (isMale) {
+            when {
+                n.contains("-esd") -> 0
+                n.contains("-esf") -> 1
+                n.contains("-tpd") -> 2
+                isMaleVoiceName(n) -> 3
+                else -> 4
+            }
+        } else {
+            when {
+                n.contains("-sfb") -> 0
+                n.contains("-tpc") -> 1
+                n.contains("-esc") -> 2
+                n.contains("-sfa") -> 3
+                isFemaleVoiceName(n) -> 4
+                else -> 5
+            }
+        }
     }
 
     private fun selectBestSpanishVoice(isMale: Boolean = currentProfile == VoiceCoachProfile.VOZ_HOMBRE): Boolean {
@@ -176,21 +218,27 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
                     val esVoices = voices.filter { v ->
                         v.locale.language.equals("es", ignoreCase = true)
                     }
-                    // Exigir voz instalada localmente (sin red ni pendiente de descarga) para evitar fallback silencioso
+                    // Exigir voz instalada localmente; si hay voces latinoamericanas locales, excluir es-ES por completo.
                     val localEsVoices = esVoices.filter(::isVoiceLocallyInstalled)
-                    val matchedLocalGender = if (isMale) {
-                        localEsVoices.firstOrNull { isMaleVoiceName(it.name) }
-                    } else {
-                        localEsVoices.firstOrNull { isFemaleVoiceName(it.name) }
+                    val localLatamVoices = localEsVoices.filter(::isLatinAmericanSpanish)
+                    val rawPool = if (localLatamVoices.isNotEmpty()) localLatamVoices else localEsVoices
+                    val sortedPool = rawPool.sortedWith(
+                        compareBy<Voice> { voicePreferenceRank(it, isMale) }
+                            .thenByDescending { it.quality }
+                    )
+
+                    val matchedGender = sortedPool.firstOrNull { v ->
+                        if (isMale) isMaleVoiceName(v.name) else isFemaleVoiceName(v.name)
                     }
 
-                    val chosen = matchedLocalGender
-                        ?: localEsVoices.firstOrNull()
+                    val chosen = matchedGender
+                        ?: sortedPool.firstOrNull()
+                        ?: esVoices.firstOrNull(::isLatinAmericanSpanish)
                         ?: esVoices.firstOrNull()
                     if (chosen != null) {
                         tts?.voice = chosen
                     }
-                    return matchedLocalGender != null
+                    return matchedGender != null
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
