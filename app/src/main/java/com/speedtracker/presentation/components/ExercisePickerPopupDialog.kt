@@ -235,9 +235,9 @@ fun ExercisePickerPopupDialog(
                                     )
                                     Text(
                                         text = if (model.usesPeakVelocity) {
-                                            "PV (Pico) • MVT: ${String.format(Locale.US, "%.2f", mvt)} m/s"
+                                            "PV (Pico) • Umbral ${model.thresholdMetricLabel}: ${String.format(Locale.US, "%.2f", mvt)} m/s"
                                         } else {
-                                            "VM (Media) • MVT: ${String.format(Locale.US, "%.2f", mvt)} m/s"
+                                            "VMP (Propulsiva) • Umbral ${model.thresholdMetricLabel}: ${String.format(Locale.US, "%.2f", mvt)} m/s"
                                         },
                                         color = Color(0xFF94A3B8),
                                         fontSize = 10.5.sp

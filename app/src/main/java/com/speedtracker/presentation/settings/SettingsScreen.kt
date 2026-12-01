@@ -26,17 +26,10 @@ import com.speedtracker.core.update.AppReleaseInfo
 import com.speedtracker.core.update.AppUpdateManager
 import com.speedtracker.core.update.UpdateCheckResult
 import com.speedtracker.data.AppSubscriptionManager
+import com.speedtracker.data.ScientificReferences
 import com.speedtracker.presentation.components.AppUpdateDialog
 import com.speedtracker.presentation.components.ProUpgradeDialog
 import kotlinx.coroutines.launch
-
-private data class ScientificPaper(
-    val title: String,
-    val authorsYear: String,
-    val journal: String,
-    val summary: String,
-    val url: String
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,38 +55,7 @@ fun SettingsScreen() {
     val voicePrefs = remember { context.getSharedPreferences("speed_audio_coach_prefs", Context.MODE_PRIVATE) }
     var speakPeakVelocity by remember { mutableStateOf(voicePrefs.getBoolean("speak_peak_velocity", true)) }
 
-    val papers = remember {
-        listOf(
-            ScientificPaper(
-                title = "Movement velocity as a measure of loading intensity in resistance training",
-                authorsYear = "González-Badillo & Sánchez-Medina (2010)",
-                journal = "Int J Sports Med • PMID: 20180176",
-                summary = "Base científica de la relación carga–velocidad (Ley de Hill) usada para estimar el %1RM mediante Velocidad Media Propulsiva (VMP).",
-                url = "https://pubmed.ncbi.nlm.nih.gov/20180176/"
-            ),
-            ScientificPaper(
-                title = "Velocity loss as an indicator of neuromuscular fatigue during resistance training",
-                authorsYear = "Sánchez-Medina & González-Badillo (2011)",
-                journal = "Med Sci Sports Exerc • PMID: 21311352",
-                summary = "Valida la pérdida porcentual de velocidad intraserie como indicador objetivo de fatiga neuromuscular y metabólica.",
-                url = "https://pubmed.ncbi.nlm.nih.gov/21311352/"
-            ),
-            ScientificPaper(
-                title = "Effects of velocity loss during resistance training on athletic performance, strength gains and muscle adaptations",
-                authorsYear = "Pareja-Blanco et al. (2017)",
-                journal = "Scand J Med Sci Sports • PMID: 27038416",
-                summary = "Demuestra que limitar la pérdida de velocidad al 10–20% optimiza fuerza y potencia sin generar fatiga residual excesiva.",
-                url = "https://pubmed.ncbi.nlm.nih.gov/27038416/"
-            ),
-            ScientificPaper(
-                title = "Weightlifting Pulling Derivatives: Rationale for Implementation and Application",
-                authorsYear = "Suchomel, Comfort & Stone (2015)",
-                journal = "Sports Medicine • DOI: 10.1007/s40279-015-0314-y",
-                summary = "Fundamenta el uso de derivados del levantamiento olímpico (DLP) y la Velocidad Pico (PV) para medir potencia y triple extensión.",
-                url = "https://doi.org/10.1007/s40279-015-0314-y"
-            )
-        )
-    }
+    val papers = remember { ScientificReferences.papers }
 
     Scaffold(
         topBar = {

@@ -198,7 +198,17 @@ object BiomechanicalPdfReportGenerator {
             val lastPeak = finalReps.last().peakVelocity
             if (bestPeak > 0) ((bestPeak - lastPeak) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
         } else 0.0
-        val effectiveMvt = exerciseMvt ?: 0.80
+        val usesPeakMetric = !exerciseFamily.contains("Hill", ignoreCase = true) &&
+            !exerciseName.contains("Sentadilla", ignoreCase = true) &&
+            !exerciseName.contains("Squat", ignoreCase = true) &&
+            !exerciseName.contains("Banca", ignoreCase = true) &&
+            !exerciseName.contains("Peso Muerto", ignoreCase = true) &&
+            !exerciseName.contains("Deadlift", ignoreCase = true) &&
+            !exerciseName.contains("Hip Thrust", ignoreCase = true) &&
+            !exerciseName.contains("Militar", ignoreCase = true) &&
+            !exerciseName.contains("Overhead Press", ignoreCase = true) &&
+            !exerciseName.contains("Sots", ignoreCase = true)
+        val effectiveMvt = exerciseMvt ?: if (usesPeakMetric) 1.65 else 0.30
 
         // 1. Fondo general según tema (Oscuro por defecto / Claro)
         val pageBgColor = if (isDarkTheme) Color.parseColor("#0B0F17") else Color.parseColor("#F8FAFC")
@@ -306,7 +316,11 @@ object BiomechanicalPdfReportGenerator {
         textPaint.color = labelTextColor
         textPaint.textSize = 8.0f
         textPaint.typeface = Typeface.DEFAULT
-        val famSub = "Umbral MVT: ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $exerciseFamily"
+        val famSub = if (usesPeakMetric) {
+            "Umbral VP (1RM): ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $exerciseFamily"
+        } else {
+            "Umbral VMP (1RM): ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $exerciseFamily"
+        }
         canvas.drawText(famSub, 215f, 115f, textPaint)
 
         // Columna 3: Carga y Fatiga
@@ -812,15 +826,16 @@ object BiomechanicalPdfReportGenerator {
         val contentW = 527f
         var curY = interpTop + (if (isCompactInterp) 28f else 30f)
 
-        // Barra Visual de Reserva de Velocidad sobre el Umbral MVT Oficial del Ejercicio
-        val speedReserve = (peakVelocity - effectiveMvt).coerceAtLeast(0.0)
+        // Barra Visual de Reserva de Velocidad sobre el Umbral Oficial (VP en DLP / VMP en Ley de Hill)
+        val measuredMetric = if (usesPeakMetric) peakVelocity else (vmpVelocity ?: meanVelocity)
+        val speedReserve = (measuredMetric - effectiveMvt).coerceAtLeast(0.0)
         val gaugeRect = RectF(marginX, curY - 5f, 561f, curY + 13f)
         paint.color = Color.parseColor("#1E293B")
         canvas.drawRoundRect(gaugeRect, 4f, 4f, paint)
 
-        val fillFrac = ((peakVelocity / (effectiveMvt * 2.4)).toFloat()).coerceIn(0.12f, 1f)
+        val fillFrac = ((measuredMetric / (effectiveMvt * 1.6).coerceAtLeast(0.45)).toFloat()).coerceIn(0.12f, 1f)
         val fillRect = RectF(marginX, curY - 5f, marginX + contentW * fillFrac, curY + 13f)
-        paint.color = if (speedReserve >= 0.45) Color.parseColor("#2600FFCC") else Color.parseColor("#26F59E0B")
+        paint.color = if (speedReserve >= (if (usesPeakMetric) 0.25 else 0.15)) Color.parseColor("#2600FFCC") else Color.parseColor("#26F59E0B")
         canvas.drawRoundRect(fillRect, 4f, 4f, paint)
 
         paint.color = Color.parseColor("#334155")
@@ -832,13 +847,23 @@ object BiomechanicalPdfReportGenerator {
         textPaint.color = Color.parseColor("#00FFCC")
         textPaint.textSize = 7.3f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        val mvtBarText = String.format(
-            Locale.US,
-            "⚡ PERFIL MVT ESPECÍFICO: Vel. Pico %.2f m/s  |  Umbral 1RM (MVT): %.2f m/s  |  Reserva de Velocidad: +%.2f m/s",
-            peakVelocity,
-            effectiveMvt,
-            speedReserve
-        )
+        val mvtBarText = if (usesPeakMetric) {
+            String.format(
+                Locale.US,
+                "⚡ PERFIL VP (DLP): Vel. Pico %.2f m/s  |  Umbral 1RM (VP): %.2f m/s  |  Reserva de Velocidad: +%.2f m/s",
+                measuredMetric,
+                effectiveMvt,
+                speedReserve
+            )
+        } else {
+            String.format(
+                Locale.US,
+                "⚡ PERFIL VMP (HILL): VMP %.2f m/s  |  Umbral 1RM (VMP): %.2f m/s  |  Reserva de Velocidad: +%.2f m/s",
+                measuredMetric,
+                effectiveMvt,
+                speedReserve
+            )
+        }
         canvas.drawText(mvtBarText, marginX + 8f, curY + 6.8f, textPaint)
         curY += if (isCompactInterp) 21f else 24f
 
@@ -1228,9 +1253,9 @@ object BiomechanicalPdfReportGenerator {
         textPaint.textSize = 7.5f
         textPaint.typeface = Typeface.DEFAULT
         val footerText = if (isPro) {
-            "VBTLab • Velocidad y Técnica • Validación Científica (González-Badillo / Sánchez-Medina)"
+            "VBTLab • Velocidad y Técnica • Validación Científica (González-Badillo / Sánchez-Medina / Suchomel / Soriano)"
         } else {
-            "Generado con VBTLab (Versión Gratis) • Validación Científica (González-Badillo / Sánchez-Medina)"
+            "Generado con VBTLab (Versión Gratis) • Validación Científica (González-Badillo / Sánchez-Medina / Suchomel)"
         }
         canvas.drawText(footerText, 24f, 826f, textPaint)
         val copyRight = "Pág 1 de $totalPages"

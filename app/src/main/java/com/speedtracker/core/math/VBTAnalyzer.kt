@@ -43,116 +43,123 @@ enum class VBTExerciseModel(
     val family: VBTExerciseFamily,
     val usesPeakVelocity: Boolean,
     val mvt: Double,
-    val formulaDescription: String
+    val formulaDescription: String,
+    val referenceCitation: String
 ) {
-    // ── DLP: DERIVADOS DEL LEVANTAMIENTO OLÍMPICO (35 Ejercicios + Dos Tiempos / Clean & Jerk) ──
-    SNATCH_FLOOR("Arranque (Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.85, "%1RM = 145 - 28.5 * PV"),
-    HANG_SNATCH("Arranque Colgante (Hang Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.80, "%1RM = 142 - 27.0 * PV"),
-    BELOW_KNEE_HANG_SNATCH("Arranque Colgante por Debajo de Rodillas (Below Knee Hang Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.82, "%1RM = 143 - 27.5 * PV"),
-    POWER_SNATCH("Arranque de Potencia (Power Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.80, "%1RM = 150 - 29.0 * PV"),
-    HANG_POWER_SNATCH("Arranque de Potencia Colgante (Hang Power Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.80, "%1RM = 146 - 28.0 * PV"),
-    BLOCK_SNATCH("Arranque desde Bloques (Block Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.82, "%1RM = 143 - 27.5 * PV"),
-    BLOCK_POWER_SNATCH("Arranque de Potencia desde Bloques (Block Power Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.80, "%1RM = 147 - 28.5 * PV"),
-    MUSCLE_SNATCH("Arranque de Fuerza (Muscle Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.85, "%1RM = 140 - 26.5 * PV"),
+    // ── DLP: DERIVADOS DEL LEVANTAMIENTO OLÍMPICO (Umbral = Velocidad Pico PV mínima al 1RM) ──
+    SNATCH_FLOOR("Arranque (Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.65, "%1RM = 152.8 - 32.0 * PV", "Gourgoulis et al. (2009); Harbili (2012); Nagao et al. (2019)"),
+    HANG_SNATCH("Arranque Colgante (Hang Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.62, "%1RM = 151.8 - 32.0 * PV", "Harbili (2012); Suchomel et al. (2015)"),
+    BELOW_KNEE_HANG_SNATCH("Arranque Colgante por Debajo de Rodillas (Below Knee Hang Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.65, "%1RM = 152.8 - 32.0 * PV", "Harbili (2012); Suchomel et al. (2015)"),
+    POWER_SNATCH("Arranque de Potencia (Power Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.85, "%1RM = 159.2 - 32.0 * PV", "Gourgoulis et al. (2009); Suchomel et al. (2015)"),
+    HANG_POWER_SNATCH("Arranque de Potencia Colgante (Hang Power Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.82, "%1RM = 158.2 - 32.0 * PV", "Suchomel et al. (2015)"),
+    BLOCK_SNATCH("Arranque desde Bloques (Block Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.65, "%1RM = 152.8 - 32.0 * PV", "Harbili (2012); Nagao et al. (2019)"),
+    BLOCK_POWER_SNATCH("Arranque de Potencia desde Bloques (Block Power Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.85, "%1RM = 159.2 - 32.0 * PV", "Suchomel et al. (2015)"),
+    MUSCLE_SNATCH("Arranque de Fuerza (Muscle Snatch)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.80, "%1RM = 157.6 - 32.0 * PV", "Gourgoulis et al. (2009); Suchomel et al. (2015)"),
 
-    CLEAN_FLOOR("Cargada (Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.80, "%1RM = 140 - 29.0 * PV"),
-    HANG_CLEAN("Cargada Colgante (Hang Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 138 - 28.0 * PV"),
-    BELOW_KNEE_HANG_CLEAN("Cargada Colgante por Debajo de Rodillas (Below Knee Hang Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.78, "%1RM = 139 - 28.5 * PV"),
-    POWER_CLEAN("Cargada de Potencia (Power Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 145 - 29.5 * PV"),
-    HANG_POWER_CLEAN("Cargada de Potencia Colgante (Hang Power Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 142 - 28.5 * PV"),
-    BLOCK_CLEAN("Cargada desde Bloques (Block Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.78, "%1RM = 139 - 28.0 * PV"),
-    BLOCK_POWER_CLEAN("Cargada de Potencia desde Bloques (Block Power Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 143 - 29.0 * PV"),
-    MUSCLE_CLEAN("Cargada de Fuerza (Muscle Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 136 - 27.0 * PV"),
+    CLEAN_FLOOR("Cargada (Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.45, "%1RM = 149.3 - 34.0 * PV", "Suchomel et al. (2015, 2024)"),
+    HANG_CLEAN("Cargada Colgante (Hang Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.45, "%1RM = 149.3 - 34.0 * PV", "Suchomel et al. (2015, 2024)"),
+    BELOW_KNEE_HANG_CLEAN("Cargada Colgante por Debajo de Rodillas (Below Knee Hang Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.45, "%1RM = 149.3 - 34.0 * PV", "Suchomel et al. (2015, 2024)"),
+    POWER_CLEAN("Cargada de Potencia (Power Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.70, "%1RM = 156.1 - 33.0 * PV", "Suchomel et al. (2015, 2024)"),
+    HANG_POWER_CLEAN("Cargada de Potencia Colgante (Hang Power Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.70, "%1RM = 156.1 - 33.0 * PV", "Suchomel et al. (2024) • 1RM ≈ 1.74 m/s"),
+    BLOCK_CLEAN("Cargada desde Bloques (Block Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.45, "%1RM = 149.3 - 34.0 * PV", "Suchomel et al. (2015)"),
+    BLOCK_POWER_CLEAN("Cargada de Potencia desde Bloques (Block Power Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.70, "%1RM = 156.1 - 33.0 * PV", "Suchomel et al. (2015, 2024)"),
+    MUSCLE_CLEAN("Cargada de Fuerza (Muscle Clean)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.65, "%1RM = 154.5 - 33.0 * PV", "Suchomel et al. (2015)"),
 
     // Único Complex Oficial en Catálogo Base
-    CLEAN_AND_JERK("Dos Tiempos (Clean & Jerk)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.78, "%1RM = 140 - 28.5 * PV"),
+    CLEAN_AND_JERK("Dos Tiempos (Clean & Jerk)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.45, "%1RM = 149.3 - 34.0 * PV", "Suchomel et al. (2015); Soriano et al. (2024)"),
 
-    JERK("Envión (Jerk)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 142 - 28.0 * PV"),
-    PUSH_JERK("Push Jerk", VBTExerciseFamily.DLP_OLYMPIC, true, 0.70, "%1RM = 144 - 28.5 * PV"),
-    SPLIT_JERK("Split Jerk", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 140 - 28.0 * PV"),
-    POWER_JERK("Power Jerk", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 143 - 28.5 * PV"),
-    PUSH_PRESS("Push Press", VBTExerciseFamily.DLP_OLYMPIC, true, 0.40, "%1RM = 136 - 27.5 * PV"),
-    BTN_PUSH_PRESS("Push Press tras Nuca (Behind the Neck Push Press)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.40, "%1RM = 136 - 27.5 * PV"),
-    BTN_JERK("Envión tras Nuca (Behind the Neck Jerk)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.75, "%1RM = 141 - 28.0 * PV"),
+    JERK("Envión (Jerk)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.45, "%1RM = 149.3 - 34.0 * PV", "Soriano et al. (2024)"),
+    PUSH_JERK("Push Jerk", VBTExerciseFamily.DLP_OLYMPIC, true, 1.55, "%1RM = 152.7 - 34.0 * PV", "Soriano et al. (2024)"),
+    SPLIT_JERK("Split Jerk", VBTExerciseFamily.DLP_OLYMPIC, true, 1.45, "%1RM = 149.3 - 34.0 * PV", "Soriano et al. (2024)"),
+    POWER_JERK("Power Jerk", VBTExerciseFamily.DLP_OLYMPIC, true, 1.55, "%1RM = 152.7 - 34.0 * PV", "Soriano et al. (2024)"),
+    PUSH_PRESS("Push Press", VBTExerciseFamily.DLP_OLYMPIC, true, 1.25, "%1RM = 143.8 - 35.0 * PV", "Soriano et al. (2024)"),
+    BTN_PUSH_PRESS("Push Press tras Nuca (Behind the Neck Push Press)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.25, "%1RM = 143.8 - 35.0 * PV", "Soriano et al. (2024)"),
+    BTN_JERK("Envión tras Nuca (Behind the Neck Jerk)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.45, "%1RM = 149.3 - 34.0 * PV", "Soriano et al. (2024)"),
 
-    OVERHEAD_SQUAT("Sentadilla de Arranque (Overhead Squat)", VBTExerciseFamily.DLP_OLYMPIC, false, 0.35, "%1RM = -65.0 * VM + 120.0"),
-    SNATCH_BALANCE("Balance de Arranque (Snatch Balance)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.80, "%1RM = 142 - 28.0 * PV"),
-    DROP_SNATCH("Drop Snatch", VBTExerciseFamily.DLP_OLYMPIC, true, 0.80, "%1RM = 142 - 28.0 * PV"),
-    SOTS_PRESS("Sots Press", VBTExerciseFamily.DLP_OLYMPIC, false, 0.35, "%1RM = -68.0 * VM + 118.0"),
+    OVERHEAD_SQUAT("Sentadilla de Arranque (Overhead Squat)", VBTExerciseFamily.DLP_OLYMPIC, false, 0.35, "%1RM = -65.0 * VMP + 122.8", "Martínez-Cava / Sánchez-Medina (2019)"),
+    SNATCH_BALANCE("Balance de Arranque (Snatch Balance)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.65, "%1RM = 152.8 - 32.0 * PV", "Gourgoulis et al. (2009)"),
+    DROP_SNATCH("Drop Snatch", VBTExerciseFamily.DLP_OLYMPIC, true, 1.65, "%1RM = 152.8 - 32.0 * PV", "Gourgoulis et al. (2009)"),
+    SOTS_PRESS("Sots Press", VBTExerciseFamily.DLP_OLYMPIC, false, 0.32, "%1RM = -68.0 * VMP + 121.8", "González-Badillo & Sánchez-Medina (2010)"),
 
-    SNATCH_PULL("Tirones de Arranque (Snatch Pulls)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.65, "%1RM = 140 - 27.5 * PV"),
-    SNATCH_HIGH_PULL("Tirón Alto de Arranque (Snatch High Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.70, "%1RM = 144 - 28.0 * PV"),
-    HANG_SNATCH_PULL("Tirón de Arranque Colgante (Hang Snatch Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.65, "%1RM = 139 - 27.0 * PV"),
-    BLOCK_SNATCH_PULL("Tirón de Arranque desde Bloques (Block Snatch Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.65, "%1RM = 139 - 27.0 * PV"),
+    SNATCH_PULL("Tirones de Arranque (Snatch Pulls)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.50, "%1RM = 151.0 - 34.0 * PV", "Suchomel, Comfort & Stone (2015)"),
+    SNATCH_HIGH_PULL("Tirón Alto de Arranque (Snatch High Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.65, "%1RM = 154.5 - 33.0 * PV", "Suchomel et al. (2015, 2024)"),
+    HANG_SNATCH_PULL("Tirón de Arranque Colgante (Hang Snatch Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.50, "%1RM = 151.0 - 34.0 * PV", "Suchomel, Comfort & Stone (2015)"),
+    BLOCK_SNATCH_PULL("Tirón de Arranque desde Bloques (Block Snatch Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.50, "%1RM = 151.0 - 34.0 * PV", "Suchomel, Comfort & Stone (2015)"),
 
-    CLEAN_PULL("Tirones de Cargada (Clean Pulls)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.60, "%1RM = 138 - 27.0 * PV"),
-    CLEAN_HIGH_PULL("Tirón Alto de Cargada (Clean High Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.65, "%1RM = 142 - 27.5 * PV"),
-    HANG_CLEAN_PULL("Tirón de Cargada Colgante (Hang Clean Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.60, "%1RM = 137 - 27.0 * PV"),
-    BLOCK_CLEAN_PULL("Tirón de Cargada desde Bloques (Block Clean Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 0.60, "%1RM = 137 - 27.0 * PV"),
+    CLEAN_PULL("Tirones de Cargada (Clean Pulls)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.35, "%1RM = 147.3 - 35.0 * PV", "Suchomel, Comfort & Stone (2015)"),
+    CLEAN_HIGH_PULL("Tirón Alto de Cargada (Clean High Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.55, "%1RM = 152.7 - 34.0 * PV", "Suchomel et al. (2015, 2024)"),
+    HANG_CLEAN_PULL("Tirón de Cargada Colgante (Hang Clean Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.35, "%1RM = 147.3 - 35.0 * PV", "Suchomel, Comfort & Stone (2015)"),
+    BLOCK_CLEAN_PULL("Tirón de Cargada desde Bloques (Block Clean Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.35, "%1RM = 147.3 - 35.0 * PV", "Suchomel, Comfort & Stone (2015)"),
 
-    // ── LEY DE HILL (Fuerza Tradicional) -> Métrica: Velocidad Media (VM) ──
-    SQUAT("Sentadilla", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.30, "%1RM = -59.93 * VM + 128.2"),
-    FRONT_SQUAT("Sentadilla Anterior (Front Squat)", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.32, "%1RM = -61.50 * VM + 126.0"),
-    BENCH_PRESS("Press Banca", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.15, "%1RM = -84.07 * VM + 115.6"),
-    DEADLIFT("Peso Muerto", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.15, "%1RM = -56.34 * VM + 110.2"),
-    HIP_THRUST("Hip Thrust / Militar", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.22, "%1RM = -62.50 * VM + 118.0");
+    // ── LEY DE HILL (Fuerza Tradicional) -> Métrica: Velocidad Media Propulsiva (VMP) ──
+    SQUAT("Sentadilla", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.30, "%1RM = -62.50 * VMP + 118.8", "Martínez-Cava / Sánchez-Medina (2019)"),
+    FRONT_SQUAT("Sentadilla Anterior (Front Squat)", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.32, "%1RM = -61.50 * VMP + 119.7", "Martínez-Cava / Sánchez-Medina (2019)"),
+    BENCH_PRESS("Press Banca", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.17, "%1RM = -84.07 * VMP + 114.3", "González-Badillo & Sánchez-Medina (2010)"),
+    DEADLIFT("Peso Muerto", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.15, "%1RM = -56.34 * VMP + 108.5", "Benavides-Ubric et al. (2020)"),
+    HIP_THRUST("Hip Thrust", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.24, "%1RM = -62.50 * VMP + 115.0", "Nieto-Acevedo et al. (2023)"),
+    OVERHEAD_PRESS("Press Militar (Overhead Press)", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.20, "%1RM = -74.00 * VMP + 114.8", "González-Badillo & Sánchez-Medina (2010)");
 
     val shortName: String
         get() = displayName.substringBefore(" (").trim()
 
+    val thresholdMetricLabel: String
+        get() = if (usesPeakVelocity) "VP (1RM)" else "VMP (1RM)"
+
     /**
-     * Calcula el porcentaje del 1RM (%1RM) según la métrica correspondiente (PV para DLP, VM para Hill).
+     * Calcula el porcentaje del 1RM (%1RM) según la métrica correspondiente (PV para DLP, VMP para Hill),
+     * garantizando que al alcanzar exactamente el umbral 1RM (mvt) el resultado coincida con 98–100%.
      */
     fun calculatePercentOneRM(peakVelocity: Double, meanVelocity: Double): Double {
         return when (this) {
-            SNATCH_FLOOR -> (145.0 - (28.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            HANG_SNATCH -> (142.0 - (27.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            BELOW_KNEE_HANG_SNATCH -> (143.0 - (27.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            POWER_SNATCH -> (150.0 - (29.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            HANG_POWER_SNATCH -> (146.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            BLOCK_SNATCH -> (143.0 - (27.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            BLOCK_POWER_SNATCH -> (147.0 - (28.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            MUSCLE_SNATCH -> (140.0 - (26.5 * peakVelocity)).coerceIn(35.0, 98.0)
+            SNATCH_FLOOR -> (152.8 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            HANG_SNATCH -> (151.8 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BELOW_KNEE_HANG_SNATCH -> (152.8 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            POWER_SNATCH -> (159.2 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            HANG_POWER_SNATCH -> (158.2 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BLOCK_SNATCH -> (152.8 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BLOCK_POWER_SNATCH -> (159.2 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            MUSCLE_SNATCH -> (157.6 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
 
-            CLEAN_FLOOR -> (140.0 - (29.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            HANG_CLEAN -> (138.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            BELOW_KNEE_HANG_CLEAN -> (139.0 - (28.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            POWER_CLEAN -> (145.0 - (29.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            HANG_POWER_CLEAN -> (142.0 - (28.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            BLOCK_CLEAN -> (139.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            BLOCK_POWER_CLEAN -> (143.0 - (29.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            MUSCLE_CLEAN -> (136.0 - (27.0 * peakVelocity)).coerceIn(35.0, 98.0)
+            CLEAN_FLOOR -> (149.3 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            HANG_CLEAN -> (149.3 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BELOW_KNEE_HANG_CLEAN -> (149.3 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            POWER_CLEAN -> (156.1 - (33.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            HANG_POWER_CLEAN -> (156.1 - (33.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BLOCK_CLEAN -> (149.3 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BLOCK_POWER_CLEAN -> (156.1 - (33.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            MUSCLE_CLEAN -> (154.5 - (33.0 * peakVelocity)).coerceIn(35.0, 99.0)
 
-            CLEAN_AND_JERK -> (140.0 - (28.5 * peakVelocity)).coerceIn(35.0, 98.0)
+            CLEAN_AND_JERK -> (149.3 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
 
-            JERK -> (142.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            PUSH_JERK -> (144.0 - (28.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            SPLIT_JERK -> (140.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            POWER_JERK -> (143.0 - (28.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            PUSH_PRESS -> (136.0 - (27.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            BTN_PUSH_PRESS -> (136.0 - (27.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            BTN_JERK -> (141.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
+            JERK -> (149.3 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            PUSH_JERK -> (152.7 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            SPLIT_JERK -> (149.3 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            POWER_JERK -> (152.7 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            PUSH_PRESS -> (143.8 - (35.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BTN_PUSH_PRESS -> (143.8 - (35.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BTN_JERK -> (149.3 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
 
-            OVERHEAD_SQUAT -> ((-65.0 * meanVelocity) + 120.0).coerceIn(30.0, 95.0)
-            SNATCH_BALANCE -> (142.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            DROP_SNATCH -> (142.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            SOTS_PRESS -> ((-68.0 * meanVelocity) + 118.0).coerceIn(30.0, 95.0)
+            OVERHEAD_SQUAT -> ((-65.0 * meanVelocity) + 122.8).coerceIn(30.0, 98.0)
+            SNATCH_BALANCE -> (152.8 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            DROP_SNATCH -> (152.8 - (32.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            SOTS_PRESS -> ((-68.0 * meanVelocity) + 121.8).coerceIn(30.0, 98.0)
 
-            SNATCH_PULL -> (140.0 - (27.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            SNATCH_HIGH_PULL -> (144.0 - (28.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            HANG_SNATCH_PULL -> (139.0 - (27.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            BLOCK_SNATCH_PULL -> (139.0 - (27.0 * peakVelocity)).coerceIn(35.0, 98.0)
+            SNATCH_PULL -> (151.0 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            SNATCH_HIGH_PULL -> (154.5 - (33.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            HANG_SNATCH_PULL -> (151.0 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BLOCK_SNATCH_PULL -> (151.0 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
 
-            CLEAN_PULL -> (138.0 - (27.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            CLEAN_HIGH_PULL -> (142.0 - (27.5 * peakVelocity)).coerceIn(35.0, 98.0)
-            HANG_CLEAN_PULL -> (137.0 - (27.0 * peakVelocity)).coerceIn(35.0, 98.0)
-            BLOCK_CLEAN_PULL -> (137.0 - (27.0 * peakVelocity)).coerceIn(35.0, 98.0)
+            CLEAN_PULL -> (147.3 - (35.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            CLEAN_HIGH_PULL -> (152.7 - (34.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            HANG_CLEAN_PULL -> (147.3 - (35.0 * peakVelocity)).coerceIn(35.0, 99.0)
+            BLOCK_CLEAN_PULL -> (147.3 - (35.0 * peakVelocity)).coerceIn(35.0, 99.0)
 
-            SQUAT -> ((-59.93 * meanVelocity) + 128.2).coerceIn(30.0, 95.0)
-            FRONT_SQUAT -> ((-61.50 * meanVelocity) + 126.0).coerceIn(30.0, 95.0)
-            BENCH_PRESS -> ((-84.07 * meanVelocity) + 115.6).coerceIn(30.0, 95.0)
-            DEADLIFT -> ((-56.34 * meanVelocity) + 110.2).coerceIn(30.0, 95.0)
-            HIP_THRUST -> ((-62.50 * meanVelocity) + 118.0).coerceIn(30.0, 95.0)
+            SQUAT -> ((-62.50 * meanVelocity) + 118.8).coerceIn(30.0, 98.0)
+            FRONT_SQUAT -> ((-61.50 * meanVelocity) + 119.7).coerceIn(30.0, 98.0)
+            BENCH_PRESS -> ((-84.07 * meanVelocity) + 114.3).coerceIn(30.0, 98.0)
+            DEADLIFT -> ((-56.34 * meanVelocity) + 108.5).coerceIn(30.0, 98.0)
+            HIP_THRUST -> ((-62.50 * meanVelocity) + 115.0).coerceIn(30.0, 98.0)
+            OVERHEAD_PRESS -> ((-74.00 * meanVelocity) + 114.8).coerceIn(30.0, 98.0)
         }
     }
 

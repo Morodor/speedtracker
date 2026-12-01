@@ -3723,8 +3723,8 @@ fun VideoAnalysisScreen(
                                                             text = when {
                                                                 isComplexSet && activeComplexAdvice == null -> "Complex (${selectedExerciseSequence.size} ejercicios) • Toca para filtrar ▾"
                                                                 isComplexSet && activeComplexAdvice != null -> "Vista individual del Complex • Toca para cambiar ▾"
-                                                                selectedExerciseModel.family == VBTExerciseFamily.HILL_TRADITIONAL -> "Tradicionales (Ley de Hill)"
-                                                                else -> "Olímpicos (DLP) • MVT: ${selectedExerciseModel.mvt} m/s"
+                                                                selectedExerciseModel.family == VBTExerciseFamily.HILL_TRADITIONAL -> "Tradicionales (Ley de Hill) • ${selectedExerciseModel.thresholdMetricLabel}: ${selectedExerciseModel.mvt} m/s"
+                                                                else -> "Olímpicos (DLP) • ${selectedExerciseModel.thresholdMetricLabel}: ${selectedExerciseModel.mvt} m/s"
                                                             },
                                                             color = Color(0xFF00FFCC),
                                                             fontSize = 11.sp,
@@ -4018,7 +4018,7 @@ fun VideoAnalysisScreen(
 
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Text(
-                                                "${selectedExerciseModel.formulaDescription} (MVT: ${selectedExerciseModel.mvt} m/s)",
+                                                "${selectedExerciseModel.formulaDescription} (${selectedExerciseModel.thresholdMetricLabel}: ${selectedExerciseModel.mvt} m/s)",
                                                 color = Color(0xFF888888),
                                                 fontSize = 10.sp,
                                                 modifier = Modifier.fillMaxWidth(),

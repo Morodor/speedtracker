@@ -359,7 +359,7 @@ fun ExportReportDataDialog(
                                     fontSize = 13.5.sp
                                 )
                                 Text(
-                                    text = "${selectedModel.family.label} • MVT ${String.format(Locale.US, "%.2f", selectedModel.mvt)} m/s",
+                                    text = "${selectedModel.family.label} • ${selectedModel.thresholdMetricLabel}: ${String.format(Locale.US, "%.2f", selectedModel.mvt)} m/s",
                                     color = Color(0xFF94A3B8),
                                     fontSize = 11.sp
                                 )

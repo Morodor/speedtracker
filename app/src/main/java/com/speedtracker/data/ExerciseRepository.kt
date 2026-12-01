@@ -55,11 +55,12 @@ object ExerciseRepository {
             VBTExerciseModel.CLEAN_HIGH_PULL -> "Tirón alto de cargada; entrena la velocidad pico y elevación de hombros."
             VBTExerciseModel.HANG_CLEAN_PULL -> "Tirón de cargada desde suspensión; refuerza la aceleración sobre rodillas."
             VBTExerciseModel.BLOCK_CLEAN_PULL -> "Tirón de cargada desde bloques; potencia concéntrica pura en el segundo tirón."
-            VBTExerciseModel.SQUAT -> "Sentadilla trasera tradicional; ejercicio base de fuerza de tren inferior medido por Velocidad Media (Ley de Hill)."
-            VBTExerciseModel.FRONT_SQUAT -> "Sentadilla frontal con barra sobre deltoides; transferencia directa a la cargada y postura erguida."
-            VBTExerciseModel.BENCH_PRESS -> "Press de banca horizontal; estándar VBT de empuje de tren superior con perfil carga-velocidad preciso."
-            VBTExerciseModel.DEADLIFT -> "Peso muerto desde el suelo; fuerza máxima de cadena posterior medida por Velocidad Media."
-            VBTExerciseModel.HIP_THRUST -> "Empuje de cadera o press militar; fuerza concéntrica de extensión de cadera u hombro."
+            VBTExerciseModel.SQUAT -> "Sentadilla trasera tradicional; ejercicio base de fuerza de tren inferior medido por Velocidad Media Propulsiva (VMP • Ley de Hill)."
+            VBTExerciseModel.FRONT_SQUAT -> "Sentadilla frontal con barra sobre deltoides; transferencia directa a la cargada y postura erguida (VMP)."
+            VBTExerciseModel.BENCH_PRESS -> "Press de banca horizontal; estándar VBT de empuje de tren superior con perfil carga-velocidad preciso (VMP)."
+            VBTExerciseModel.DEADLIFT -> "Peso muerto desde el suelo; fuerza máxima de cadena posterior medida por Velocidad Media Propulsiva (VMP)."
+            VBTExerciseModel.HIP_THRUST -> "Empuje de cadera con barra; fuerza concéntrica horizontal de extensión de cadera (VMP ≈ 0.24 m/s al 1RM)."
+            VBTExerciseModel.OVERHEAD_PRESS -> "Press militar estricto de pie; fuerza concéntrica vertical de hombros y tronco (VMP ≈ 0.20 m/s al 1RM)."
         }
     }
 
@@ -99,7 +100,7 @@ object ExerciseRepository {
         prefs(context).edit()
             .putString("${key}_name", name.trim().ifBlank { model.displayName })
             .putString("${key}_desc", description.trim().ifBlank { getDefaultDescription(model) })
-            .putFloat("${key}_mvt", mvt.coerceIn(0.05, 1.50).toFloat())
+            .putFloat("${key}_mvt", mvt.coerceIn(0.05, 2.50).toFloat())
             .apply()
     }
 
@@ -120,10 +121,10 @@ object ExerciseRepository {
         return when (family) {
             VBTExerciseFamily.DLP_OLYMPIC ->
                 "DLP (Derivados del Levantamiento Olímpico)" to
-                    "Evalúa movimientos balísticos y olímpicos usando Velocidad Pico (PV en m/s). Al ser levantamientos explosivos sin fase de frenado prolongada, la velocidad máxima alcanzada determina la calidad técnica, la potencia y el %1RM."
+                    "Evalúa movimientos balísticos y olímpicos usando Velocidad Pico (PV en m/s). Sus umbrales técnicos de 1RM se sitúan entre 1.25 y 1.85 m/s de Velocidad Pico (Gourgoulis, Harbili, Nagao, Suchomel y Soriano)."
             VBTExerciseFamily.HILL_TRADITIONAL ->
                 "Ley de Hill (Fuerza Tradicional)" to
-                    "Basada en la relación fuerza-velocidad de Hill y los estudios VBT de González-Badillo. Utiliza Velocidad Media (VM / VMP en m/s) en ejercicios como Sentadilla, Sentadilla Anterior, Press Banca y Peso Muerto para dosificar carga y fatiga."
+                    "Basada en la relación fuerza-velocidad de Hill y los estudios de González-Badillo y Sánchez-Medina. Utiliza Velocidad Media Propulsiva (VMP: 0.15–0.35 m/s al 1RM) en Sentadilla, Press Banca, Peso Muerto, Hip Thrust y Press Militar."
         }
     }
 }

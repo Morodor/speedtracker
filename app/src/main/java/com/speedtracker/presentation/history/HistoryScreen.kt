@@ -50,11 +50,41 @@ fun HistoryScreen(
     val allUsers = remember(sessions) { userRepository.getUsers() }
     val usersMap = remember(allUsers) { allUsers.associateBy { it.id } }
 
-    var selectedFilter by remember { mutableStateOf("ALL") } // "ALL", "JUMP", "VBT"
+    var selectedFilter by remember { mutableStateOf("ALL") } // "ALL", "HILL", "DLP", "COMPLEX"
     var selectedAthleteFilterId by remember { mutableStateOf("ALL_ATHLETES") } // Por defecto: Todos los deportistas
     var videoSessionToPlay by remember { mutableStateOf<Session?>(null) }
     var pdfSessionToView by remember { mutableStateOf<Session?>(null) }
     var summarySessionToView by remember { mutableStateOf<Session?>(null) }
+
+    fun isComplexSession(s: Session): Boolean {
+        return !s.complexSummary.isNullOrBlank() ||
+            s.activityType.contains("+") ||
+            s.activityType.contains("Complex", ignoreCase = true) ||
+            s.activityType.contains("Dos Tiempos", ignoreCase = true) ||
+            s.activityType.contains("Clean & Jerk", ignoreCase = true)
+    }
+
+    fun isHillSession(s: Session): Boolean {
+        if (isComplexSession(s)) return false
+        val t = s.activityType
+        val isOverheadSquat = t.contains("Arranque", ignoreCase = true) || t.contains("Overhead Squat", ignoreCase = true)
+        return t.contains("Ley de Hill", ignoreCase = true) ||
+            (t.contains("Sentadilla", ignoreCase = true) && !isOverheadSquat) ||
+            t.contains("Front Squat", ignoreCase = true) ||
+            (t.contains("Squat", ignoreCase = true) && !isOverheadSquat) ||
+            t.contains("Press Banca", ignoreCase = true) ||
+            t.contains("Bench", ignoreCase = true) ||
+            t.contains("Peso Muerto", ignoreCase = true) ||
+            t.contains("Deadlift", ignoreCase = true) ||
+            t.contains("Hip Thrust", ignoreCase = true) ||
+            t.contains("Militar", ignoreCase = true) ||
+            t.contains("Overhead Press", ignoreCase = true)
+    }
+
+    fun isDlpSession(s: Session): Boolean {
+        if (isComplexSession(s) || isHillSession(s)) return false
+        return !s.activityType.startsWith("Salto", ignoreCase = true)
+    }
 
     val athleteFilteredSessions = remember(sessions, selectedAthleteFilterId) {
         if (selectedAthleteFilterId == "ALL_ATHLETES") {
@@ -66,18 +96,9 @@ fun HistoryScreen(
 
     val filteredSessions = remember(athleteFilteredSessions, selectedFilter) {
         when (selectedFilter) {
-            "SNATCH" -> athleteFilteredSessions.filter {
-                it.activityType.contains("Snatch", ignoreCase = true) ||
-                it.activityType.contains("Arranque", ignoreCase = true)
-            }
-            "CLEAN_JERK" -> athleteFilteredSessions.filter {
-                it.activityType.contains("Clean", ignoreCase = true) ||
-                it.activityType.contains("Cargada", ignoreCase = true) ||
-                it.activityType.contains("Jerk", ignoreCase = true) ||
-                it.activityType.contains("Envión", ignoreCase = true) ||
-                it.activityType.contains("Push", ignoreCase = true) ||
-                it.activityType.contains("Dos Tiempos", ignoreCase = true)
-            }
+            "HILL" -> athleteFilteredSessions.filter { isHillSession(it) }
+            "DLP" -> athleteFilteredSessions.filter { isDlpSession(it) }
+            "COMPLEX" -> athleteFilteredSessions.filter { isComplexSession(it) }
             else -> athleteFilteredSessions
         }
     }
@@ -108,47 +129,109 @@ fun HistoryScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. Los 3 botones de filtro de Halterofilia del MISMO TAMAÑO exacto
+            // 1. Selector desplegable de tipo de entrenamiento (Todos / Ley de Hill / DLP / Complex)
             item {
+                var isCategoryDropdownExpanded by remember { mutableStateOf(false) }
+                val hillCount = remember(athleteFilteredSessions) { athleteFilteredSessions.count { isHillSession(it) } }
+                val dlpCount = remember(athleteFilteredSessions) { athleteFilteredSessions.count { isDlpSession(it) } }
+                val complexCount = remember(athleteFilteredSessions) { athleteFilteredSessions.count { isComplexSession(it) } }
+
                 val categoryItems = listOf(
                     "ALL" to "Todos (${athleteFilteredSessions.size})",
-                    "SNATCH" to "Arranque",
-                    "CLEAN_JERK" to "Cargada / C&J"
+                    "HILL" to "Ley de Hill ($hillCount)",
+                    "DLP" to "DLP ($dlpCount)",
+                    "COMPLEX" to "Complex ($complexCount)"
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    categoryItems.forEach { (key, label) ->
-                        val isSelected = selectedFilter == key
-                        Surface(
-                            onClick = { selectedFilter = key },
+                val selectedCategoryLabel = categoryItems.find { it.first == selectedFilter }?.second ?: categoryItems.first().second
+
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        onClick = { isCategoryDropdownExpanded = true },
+                        color = Color(0xFF181D22),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) Color(0xFF00FFCC) else Color(0xFF262626),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) Color(0xFF00FFCC) else Color(0xFF3E3E3E)
-                            )
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 6.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(
-                                    text = label,
-                                    color = if (isSelected) Color.Black else Color.LightGray,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
+                                Icon(
+                                    imageVector = Icons.Default.FitnessCenter,
+                                    contentDescription = null,
+                                    tint = Color(0xFF00FFCC),
+                                    modifier = Modifier.size(17.dp)
                                 )
+                                Column {
+                                    Text(
+                                        text = "Filtrar por Modalidad",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = selectedCategoryLabel,
+                                        color = Color(0xFF00FFCC),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = "Seleccionar modalidad",
+                                tint = Color(0xFF00FFCC)
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = isCategoryDropdownExpanded,
+                        onDismissRequest = { isCategoryDropdownExpanded = false },
+                        modifier = Modifier
+                            .background(Color(0xFF1A222D))
+                            .fillMaxWidth(0.88f)
+                    ) {
+                        categoryItems.forEach { (key, label) ->
+                            val isSel = selectedFilter == key
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = if (isSel) Color(0xFF00FFCC) else Color.White,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp
+                                        )
+                                        if (isSel) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color(0xFF00FFCC),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    selectedFilter = key
+                                    isCategoryDropdownExpanded = false
+                                }
+                            )
                         }
                     }
                 }

@@ -9,6 +9,7 @@ object AppSubscriptionManager {
     private const val PREFS_NAME = "vbtlab_subscription_prefs"
     private const val KEY_COACH_NAME = "coach_name"
     private const val KEY_WELCOME_DONE = "welcome_onboarding_done"
+    private const val KEY_HIDE_LIVE_CAMERA_TUTORIAL = "hide_live_camera_tutorial"
     private const val KEY_IS_PRO = "is_pro_entitled"
     private const val KEY_PDF_DATE = "pdf_count_date"
     private const val KEY_PDF_COUNT = "pdf_count_today"
@@ -35,6 +36,13 @@ object AppSubscriptionManager {
 
     fun setWelcomeCompleted(context: Context) {
         prefs(context).edit().putBoolean(KEY_WELCOME_DONE, true).apply()
+    }
+
+    fun shouldShowLiveCameraTutorial(context: Context): Boolean =
+        !prefs(context).getBoolean(KEY_HIDE_LIVE_CAMERA_TUTORIAL, false)
+
+    fun setHideLiveCameraTutorial(context: Context, hide: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HIDE_LIVE_CAMERA_TUTORIAL, hide).apply()
     }
 
     fun isPro(context: Context): Boolean =

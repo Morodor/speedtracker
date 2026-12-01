@@ -130,7 +130,7 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    private fun selectBestSpanishVoice(isMale: Boolean = currentProfile == VoiceCoachProfile.VOZ_HOMBRE) {
+    private fun selectBestSpanishVoice(isMale: Boolean = currentProfile == VoiceCoachProfile.VOZ_HOMBRE): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             try {
                 val voices: Set<Voice>? = tts?.voices
@@ -138,39 +138,58 @@ class SpeedAudioCoach(context: Context) : TextToSpeech.OnInitListener {
                     val esVoices = voices.filter { v ->
                         v.locale.language.equals("es", ignoreCase = true)
                     }
-                    val preferred = if (isMale) {
+                    val matchedGender = if (isMale) {
                         esVoices.firstOrNull { v ->
-                            v.name.contains("male", ignoreCase = true) ||
-                            v.name.contains("-eed", ignoreCase = true) ||
-                            v.name.contains("-sfb", ignoreCase = true) ||
-                            v.name.contains("-b-", ignoreCase = true) ||
-                            v.name.contains("-d-", ignoreCase = true)
+                            val n = v.name.lowercase(Locale.US)
+                            (n.contains("male") && !n.contains("female")) ||
+                                n.contains("-esd") ||
+                                n.contains("-eef") ||
+                                n.contains("-tpd") ||
+                                n.contains("-eee") ||
+                                n.contains("#male")
                         }
                     } else {
                         esVoices.firstOrNull { v ->
-                            v.name.contains("female", ignoreCase = true) ||
-                            v.name.contains("-esd", ignoreCase = true) ||
-                            v.name.contains("-eef", ignoreCase = true) ||
-                            v.name.contains("-a-", ignoreCase = true) ||
-                            v.name.contains("-c-", ignoreCase = true)
+                            val n = v.name.lowercase(Locale.US)
+                            n.contains("female") ||
+                                n.contains("-sfb") ||
+                                n.contains("-esf") ||
+                                n.contains("-eea") ||
+                                n.contains("-eec") ||
+                                n.contains("-eed") ||
+                                n.contains("#female")
                         }
-                    } ?: esVoices.firstOrNull()
-
-                    if (preferred != null) {
-                        tts?.voice = preferred
                     }
+
+                    val chosen = matchedGender ?: esVoices.firstOrNull()
+                    if (chosen != null) {
+                        tts?.voice = chosen
+                    }
+                    return matchedGender != null
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
+        return false
     }
 
     private fun applyVoiceProfileSettings(profile: VoiceCoachProfile) {
-        if (profile != VoiceCoachProfile.MUTED) {
-            selectBestSpanishVoice(isMale = profile == VoiceCoachProfile.VOZ_HOMBRE)
+        if (profile == VoiceCoachProfile.MUTED) {
+            tts?.setPitch(profile.pitch)
+            tts?.setSpeechRate(profile.speechRate)
+            return
         }
-        tts?.setPitch(profile.pitch)
+        val isMale = profile == VoiceCoachProfile.VOZ_HOMBRE
+        val foundDedicatedGenderVoice = selectBestSpanishVoice(isMale = isMale)
+        // Si el teléfono ya tiene voz nativa de ese género, mantener timbre natural;
+        // si usa la voz base única del dispositivo, separar con pitch.
+        val pitchToUse = if (foundDedicatedGenderVoice) {
+            if (isMale) 0.94f else 1.04f
+        } else {
+            if (isMale) 0.80f else 1.20f
+        }
+        tts?.setPitch(pitchToUse)
         tts?.setSpeechRate(profile.speechRate)
     }
 

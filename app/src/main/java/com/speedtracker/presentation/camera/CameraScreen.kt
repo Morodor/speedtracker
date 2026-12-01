@@ -210,6 +210,10 @@ fun CameraScreen(
     var showVoiceCoachDialog by remember { mutableStateOf(false) }
     var selectedVoiceProfile by remember { mutableStateOf(audioCoach.currentProfile) }
     var currentSetLoadKg by remember { mutableStateOf("70") }
+    var showLiveTutorialDialog by remember {
+        mutableStateOf(com.speedtracker.data.AppSubscriptionManager.shouldShowLiveCameraTutorial(context))
+    }
+    var dontShowTutorialAgain by remember { mutableStateOf(false) }
 
     // Grabación de Series en Vivo (CameraX VideoCapture)
     var isRecording by remember { mutableStateOf(false) }
@@ -381,8 +385,8 @@ fun CameraScreen(
         frameHeight: Int,
         timestampMs: Long
     ) {
-        // Pausar medición y voz mientras el usuario exporta, configura o revisa el informe/video
-        if (showPostRecordDialog || showExportDataDialog || isExportingVideo || showExportResultDialog || showLiveVideoPlayer || showLivePdfViewer || showOneRMDialog || showVoiceCoachDialog || showThresholdDialog) {
+        // Pausar medición y voz mientras el usuario lee el tutorial, exporta, configura o revisa el informe/video
+        if (showLiveTutorialDialog || showPostRecordDialog || showExportDataDialog || isExportingVideo || showExportResultDialog || showLiveVideoPlayer || showLivePdfViewer || showOneRMDialog || showVoiceCoachDialog || showThresholdDialog) {
             return
         }
         cameraFrameWidth = frameWidth
@@ -881,13 +885,16 @@ fun CameraScreen(
                     )
                 }
 
-                // 2. Grupo Central bien separado: [🎯 Disco 45cm] + [🎬 Video / 📷 Cámara]
+                // 2. Grupo Central con tamaño fijo idéntico en todo estado (sin saltos al calibrar o cambiar voz)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         onClick = { isCalibratingPlate = !isCalibratingPlate },
+                        modifier = Modifier
+                            .width(114.dp)
+                            .height(32.dp),
                         color = if (isCalibratingPlate) Color(0x3300FFCC) else Color(0xCC0D1219),
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(
@@ -896,37 +903,52 @@ fun CameraScreen(
                         )
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            Text("🎯", fontSize = 11.sp)
+                            Text("🎯", fontSize = 10.5.sp)
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (isCalibratingPlate) "Ajustar Disco" else if (isPlateCalibrated) "Disco 45cm ✓" else "Calibrar",
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF00FFCC),
-                                fontSize = 11.sp
+                                fontSize = 10.5.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     Surface(
                         onClick = { showVoiceCoachDialog = true },
+                        modifier = Modifier
+                            .width(82.dp)
+                            .height(32.dp),
                         color = Color(0xCC0D1219),
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, Color(0xFFFF9800).copy(alpha = 0.75f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            Text(selectedVoiceProfile.emoji, fontSize = 11.sp)
+                            Text(selectedVoiceProfile.emoji, fontSize = 10.5.sp)
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = selectedVoiceProfile.displayName.split(" ").first(),
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFFB74D)
+                                color = Color(0xFFFFB74D),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1777,7 +1799,8 @@ fun CameraScreen(
         // Diálogo y Calculador de 1RM por Perfil Carga-Velocidad
         if (showOneRMDialog) {
             OneRMCalculatorDialog(
-                currentBestVelocity = repsList.map { it.meanVelocity }.average().takeIf { !it.isNaN() } ?: (vbtVelocityResult ?: 0.0),
+                currentBestVelocity = repsList.maxOfOrNull { it.peakVelocity } ?: (vbtVelocityResult ?: 0.0),
+                currentBestMeanVelocity = repsList.map { it.meanVelocity }.average().takeIf { !it.isNaN() } ?: (vbtVelocityResult ?: 0.0),
                 currentLoadKg = currentSetLoadKg.toDoubleOrNull() ?: 70.0,
                 onDismiss = { showOneRMDialog = false },
                 onApplyLoad = { newLoad ->
@@ -1785,6 +1808,120 @@ fun CameraScreen(
                     showOneRMDialog = false
                 }
             )
+        }
+
+        // Tutorial inicial breve para Grabación en Vivo (con opción "No mostrar más")
+        if (showLiveTutorialDialog) {
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = {
+                    com.speedtracker.data.AppSubscriptionManager.setHideLiveCameraTutorial(context, dontShowTutorialAgain)
+                    showLiveTutorialDialog = false
+                },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .wrapContentHeight(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF12161D),
+                    border = BorderStroke(1.2.dp, Color(0xFF00FFCC).copy(alpha = 0.55f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("⚡", fontSize = 20.sp)
+                            Text(
+                                text = "Guía Rápida • Grabación en Vivo",
+                                color = Color(0xFF00FFCC),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                "1. Vista Lateral de 45 cm" to "Ubica el teléfono de costado apuntando al disco olímpico estándar (45 cm) con toda la trayectoria visible.",
+                                "2. Calibrar / Fijar" to "Ajusta el círculo verde al borde del disco o presiona Detección Automática y luego toca Fijar ✓.",
+                                "3. Voz, -20% y 1RM" to "Elige la voz (Hombre / Mujer / Silencio) que cantará cada repetición y el umbral de pérdida de velocidad.",
+                                "4. Grabar (REC)" to "La pantalla permanecerá siempre encendida. Al detener, genera tu Video con trayectoria + audio e Informe PDF."
+                            ).forEach { (stepTitle, stepDesc) ->
+                                Surface(
+                                    color = Color(0xFF1A222D),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF283444)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = stepTitle,
+                                            color = Color(0xFF00FFCC),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                        Text(
+                                            text = stepDesc,
+                                            color = Color(0xFFCBD5E1),
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.5.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { dontShowTutorialAgain = !dontShowTutorialAgain }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = dontShowTutorialAgain,
+                                onCheckedChange = { dontShowTutorialAgain = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = Color(0xFF00FFCC),
+                                    uncheckedColor = Color(0xFF94A3B8),
+                                    checkmarkColor = Color.Black
+                                )
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "No mostrar más",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                com.speedtracker.data.AppSubscriptionManager.setHideLiveCameraTutorial(context, dontShowTutorialAgain)
+                                showLiveTutorialDialog = false
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF00FFCC),
+                                contentColor = Color.Black
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                        ) {
+                            Text("¡Entendido, empezar!", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
         }
 
         // Diálogo Selector de Voces de Anime + Coach Olímpico + Personalización de Frases
@@ -2210,6 +2347,7 @@ fun CameraScreen(
 @Composable
 fun OneRMCalculatorDialog(
     currentBestVelocity: Double,
+    currentBestMeanVelocity: Double = currentBestVelocity,
     currentLoadKg: Double,
     onDismiss: () -> Unit,
     onApplyLoad: (Double) -> Unit
@@ -2220,22 +2358,35 @@ fun OneRMCalculatorDialog(
     var showExercisePopup by remember { mutableStateOf(false) }
 
     val load = inputLoadText.toDoubleOrNull() ?: currentLoadKg
-    val estimated1RM = selectedExercise.estimateOneRM(load, currentBestVelocity, currentBestVelocity)
-    val percent1RM = selectedExercise.calculatePercentOneRM(currentBestVelocity, currentBestVelocity)
+    val activeVelocity = if (selectedExercise.usesPeakVelocity) currentBestVelocity else currentBestMeanVelocity
+    val estimated1RM = selectedExercise.estimateOneRM(load, currentBestVelocity, currentBestMeanVelocity)
+    val percent1RM = selectedExercise.calculatePercentOneRM(currentBestVelocity, currentBestMeanVelocity)
+    val customExerciseName = com.speedtracker.data.ExerciseRepository.getDisplayName(context, selectedExercise)
+    val customThreshold = com.speedtracker.data.ExerciseRepository.getMvt(context, selectedExercise)
 
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF12161D),
-        titleContentColor = Color.White,
-        textContentColor = Color.White,
-        title = {
-            Text("Calculador 1RM & Perfil VBT", fontWeight = FontWeight.Bold, color = Color(0xFF00FFCC))
-        },
-        text = {
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.93f)
+                .wrapContentHeight(),
+            shape = RoundedCornerShape(18.dp),
+            color = Color(0xFF12161D),
+            border = BorderStroke(1.2.dp, Color(0xFF00FFCC).copy(alpha = 0.45f))
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Text(
+                    "Calculador 1RM & Perfil VBT",
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF00FFCC),
+                    fontSize = 18.sp
+                )
+
                 Text(
                     "Estimación científica de 1RM basada en la velocidad de la serie actual:",
                     style = MaterialTheme.typography.bodySmall,
@@ -2268,29 +2419,45 @@ fun OneRMCalculatorDialog(
                     border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = com.speedtracker.data.ExerciseRepository.getDisplayName(context, selectedExercise),
+                                text = customExerciseName,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                fontSize = 13.5.sp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
                             )
                             Text(
-                                text = "${selectedExercise.family.label} • MVT ${String.format(Locale.US, "%.2f", selectedExercise.mvt)} m/s",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 10.5.sp
+                                text = "Cambiar ▾",
+                                color = Color(0xFF00FFCC),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         Text(
-                            text = "Cambiar ▾",
+                            text = selectedExercise.family.label,
                             color = Color(0xFF00FFCC),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Umbral ${selectedExercise.thresholdMetricLabel}: ${String.format(Locale.US, "%.2f", customThreshold)} m/s • ${selectedExercise.formulaDescription}",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.5.sp,
+                            maxLines = 1
                         )
                     }
                 }
@@ -2312,7 +2479,7 @@ fun OneRMCalculatorDialog(
                     Column(modifier = Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("1RM Estimado", color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelMedium)
                         Spacer(modifier = Modifier.height(4.dp))
-                        if (currentBestVelocity > 0.05) {
+                        if (activeVelocity > 0.05) {
                             Text(
                                 "${estimated1RM.toInt()} kg",
                                 color = Color(0xFF00FFCC),
@@ -2320,8 +2487,9 @@ fun OneRMCalculatorDialog(
                                 fontWeight = FontWeight.Black
                             )
                             Spacer(modifier = Modifier.height(4.dp))
+                            val velTag = if (selectedExercise.usesPeakVelocity) "VP" else "VMP"
                             Text(
-                                "Intensidad: ${String.format(Locale.US, "%.1f", percent1RM)}% 1RM (a ${String.format(Locale.US, "%.2f", currentBestVelocity)} m/s)",
+                                "Intensidad: ${String.format(Locale.US, "%.1f", percent1RM)}% 1RM ($velTag ${String.format(Locale.US, "%.2f", activeVelocity)} m/s)",
                                 color = Color(0xFF00E5FF),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
@@ -2344,22 +2512,35 @@ fun OneRMCalculatorDialog(
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onApplyLoad(load) },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FFCC), contentColor = Color.Black)
-            ) {
-                Text("Usar Esta Carga", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar", color = Color.Gray)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(0.38f)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF3B4858))
+                    ) {
+                        Text("Cerrar", color = Color.LightGray, fontSize = 12.5.sp)
+                    }
+                    Button(
+                        onClick = { onApplyLoad(load) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FFCC), contentColor = Color.Black),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(0.62f)
+                            .height(44.dp)
+                    ) {
+                        Text("Usar Esta Carga", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    }
+                }
             }
         }
-    )
+    }
 }
 
 fun shareRecordedVideo(context: Context, videoUri: Uri, summary: String) {

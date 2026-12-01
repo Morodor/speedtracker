@@ -23,23 +23,25 @@ data class OneRMProfile(
 
 object OneRMCalculator {
 
-    // Velocidades mínimas de levantamiento típicas (Minimal Velocity Thresholds - MVT)
-    // según estudios de González-Badillo & Sánchez-Medina (2010), Balsalobre et al., Suchomel et al.
-    val MVT_SQUAT = 0.30        // Sentadilla (VM)
-    val MVT_BENCH = 0.15        // Press de Banca (VM)
-    val MVT_DEADLIFT = 0.15     // Peso Muerto (VM)
-    val MVT_HIP_THRUST = 0.25   // Hip Thrust (VM)
-    val MVT_PULL_UP = 0.20      // Dominadas (VM)
+    // Velocidades mínimas de levantamiento (MVT) al 1RM
+    // Fuerza tradicional (VMP): González-Badillo & Sánchez-Medina (2010), Martínez-Cava (2019), Benavides-Ubric (2020), Nieto-Acevedo (2023)
+    val MVT_SQUAT = 0.30          // Sentadilla (VMP)
+    val MVT_BENCH = 0.17          // Press de Banca (VMP)
+    val MVT_DEADLIFT = 0.15       // Peso Muerto (VMP)
+    val MVT_HIP_THRUST = 0.24     // Hip Thrust (VMP)
+    val MVT_OVERHEAD_PRESS = 0.20 // Press Militar (VMP)
+    val MVT_PULL_UP = 0.20        // Dominadas (VMP)
 
-    // DLP (Derivados del Levantamiento de Pesas) - Velocidad Pico Mínima (PV)
-    val MVT_SNATCH_FLOOR = 1.65 // Snatch Suelo (PV)
-    val MVT_SNATCH_HANG = 1.60  // Hang Snatch (PV)
-    val MVT_POWER_SNATCH = 1.78 // Power Snatch (PV)
-    val MVT_CLEAN_FLOOR = 1.38  // Clean Suelo (PV)
-    val MVT_CLEAN_HANG = 1.35   // Hang Clean (PV)
-    val MVT_POWER_CLEAN = 1.52  // Power Clean (PV)
-    val MVT_OLYMPIC_PULL = 1.45 // Tirones Olímpicos (PV)
-    val MVT_JERK = 1.38         // Jerk / Push Press (PV)
+    // DLP (Derivados del Levantamiento Olímpico) - Velocidad Pico Mínima (PV) al 1RM
+    // Según Gourgoulis (2009), Harbili (2012), Nagao (2019), Suchomel (2015, 2024) y Soriano (2024)
+    val MVT_SNATCH_FLOOR = 1.65   // Snatch Suelo (PV)
+    val MVT_SNATCH_HANG = 1.62    // Hang Snatch (PV)
+    val MVT_POWER_SNATCH = 1.85   // Power Snatch (PV)
+    val MVT_CLEAN_FLOOR = 1.45    // Clean Suelo (PV)
+    val MVT_CLEAN_HANG = 1.45     // Hang Clean (PV)
+    val MVT_POWER_CLEAN = 1.70    // Power Clean / Hang Power Clean (PV)
+    val MVT_OLYMPIC_PULL = 1.50   // Tirones Olímpicos (PV)
+    val MVT_JERK = 1.45           // Split Jerk / Envión (PV)
 
     // Puntos cargados en la sesión actual
     val sessionPoints = mutableListOf<LoadVelocityPoint>()
