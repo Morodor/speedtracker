@@ -3371,6 +3371,7 @@ fun VideoAnalysisScreen(
                 }
                 var selectedComplexViewIndex by remember(selectedExerciseSequence) { mutableIntStateOf(-1) }
                 var showComplexViewPicker by remember { mutableStateOf(false) }
+                var isResultVideoFullscreen by remember { mutableStateOf(false) }
 
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val viewportHeight = maxHeight
@@ -3390,25 +3391,83 @@ fun VideoAnalysisScreen(
                                     .padding(bottom = 66.dp)
                             ) {
                                 // 1. Vista Previa Interactiva del Video Analizado (ocupa todo el espacio disponible sobre la telemetría)
-                                AnalysisResultVideoPreview(
-                                    videoUriString = videoUriString,
-                                    videoNativeWidth = videoNativeWidth,
-                                    videoNativeHeight = videoNativeHeight,
-                                    trimStartMs = trimStartMs,
-                                    trimEndMs = trimEndMs,
-                                    trackingPoints = trackingPointsResult,
-                                    originBaselineY = VBTAnalyzer.originBaselineY,
-                                    lowestInflectionY = VBTAnalyzer.lowestInflectionY,
-                                    mode = currentMode ?: "VBT",
-                                    barbellLoadKg = currentLoadKg,
-                                    calibratedPlateRadius = calibratedPlateRadiusVideo,
-                                    externalSeekPosMs = resultSeekPosMs,
-                                    onCurrentPositionChange = { previewPlaybackPosMs = it },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f)
-                                        .padding(bottom = 6.dp)
-                                )
+                                if (!isResultVideoFullscreen) {
+                                    AnalysisResultVideoPreview(
+                                        videoUriString = videoUriString,
+                                        videoNativeWidth = videoNativeWidth,
+                                        videoNativeHeight = videoNativeHeight,
+                                        trimStartMs = trimStartMs,
+                                        trimEndMs = trimEndMs,
+                                        trackingPoints = trackingPointsResult,
+                                        originBaselineY = VBTAnalyzer.originBaselineY,
+                                        lowestInflectionY = VBTAnalyzer.lowestInflectionY,
+                                        mode = currentMode ?: "VBT",
+                                        barbellLoadKg = currentLoadKg,
+                                        calibratedPlateRadius = calibratedPlateRadiusVideo,
+                                        externalSeekPosMs = resultSeekPosMs,
+                                        onCurrentPositionChange = { previewPlaybackPosMs = it },
+                                        isFullscreen = false,
+                                        onToggleFullscreen = {
+                                            resultSeekPosMs = previewPlaybackPosMs
+                                            isResultVideoFullscreen = true
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f)
+                                            .padding(bottom = 6.dp)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f)
+                                            .padding(bottom = 6.dp)
+                                            .background(Color.Black, RoundedCornerShape(12.dp))
+                                    )
+                                }
+
+                                if (isResultVideoFullscreen) {
+                                    androidx.compose.ui.window.Dialog(
+                                        onDismissRequest = {
+                                            resultSeekPosMs = previewPlaybackPosMs
+                                            isResultVideoFullscreen = false
+                                        },
+                                        properties = androidx.compose.ui.window.DialogProperties(
+                                            usePlatformDefaultWidth = false,
+                                            dismissOnBackPress = true,
+                                            dismissOnClickOutside = false
+                                        )
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(Color.Black)
+                                                .padding(8.dp)
+                                        ) {
+                                            AnalysisResultVideoPreview(
+                                                videoUriString = videoUriString,
+                                                videoNativeWidth = videoNativeWidth,
+                                                videoNativeHeight = videoNativeHeight,
+                                                trimStartMs = trimStartMs,
+                                                trimEndMs = trimEndMs,
+                                                trackingPoints = trackingPointsResult,
+                                                originBaselineY = VBTAnalyzer.originBaselineY,
+                                                lowestInflectionY = VBTAnalyzer.lowestInflectionY,
+                                                mode = currentMode ?: "VBT",
+                                                barbellLoadKg = currentLoadKg,
+                                                calibratedPlateRadius = calibratedPlateRadiusVideo,
+                                                externalSeekPosMs = previewPlaybackPosMs,
+                                                onCurrentPositionChange = { previewPlaybackPosMs = it },
+                                                isFullscreen = true,
+                                                onToggleFullscreen = {
+                                                    resultSeekPosMs = previewPlaybackPosMs
+                                                    isResultVideoFullscreen = false
+                                                },
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                }
 
                                 // 2. Telemetría Cinemática JUSTO DEBAJO DEL VIDEO (Visible al instante al presionar Play y con Scrubbing táctil)
                                 if (trackingPointsResult.size >= 2) {
@@ -6072,6 +6131,8 @@ fun AnalysisResultVideoPreview(
     calibratedPlateRadius: Float? = null,
     externalSeekPosMs: Long? = null,
     onCurrentPositionChange: (Long) -> Unit = {},
+    isFullscreen: Boolean = false,
+    onToggleFullscreen: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val previewContext = androidx.compose.ui.platform.LocalContext.current
@@ -6650,33 +6711,59 @@ fun AnalysisResultVideoPreview(
                     }
                 }
 
-                // Badge Superior Derecho: Estado alineado al costado derecho
-                Surface(
+                // Badge Superior Derecho + Botón de Pantalla Completa
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp),
-                    color = Color(0xDD00221A),
-                    shape = RoundedCornerShape(6.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x9900FFCC))
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        color = Color(0xDD00221A),
+                        shape = RoundedCornerShape(6.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x9900FFCC))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .background(Color(0xFF00FFCC), CircleShape)
-                        )
-                        Text(
-                            "VISTA PREVIA",
-                            color = Color(0xFF00FFCC),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(Color(0xFF00FFCC), CircleShape)
+                            )
+                            Text(
+                                "VISTA PREVIA",
+                                color = Color(0xFF00FFCC),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    if (onToggleFullscreen != null) {
+                        Surface(
+                            onClick = onToggleFullscreen,
+                            color = Color(0xCC0D131D),
+                            shape = RoundedCornerShape(7.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x9900FFCC))
+                        ) {
+                            Box(
+                                modifier = Modifier.size(30.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                    contentDescription = if (isFullscreen) "Salir de pantalla completa" else "Pantalla completa",
+                                    tint = Color(0xFF00FFCC),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
 

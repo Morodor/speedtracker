@@ -28,6 +28,7 @@ import com.speedtracker.core.update.UpdateCheckResult
 import com.speedtracker.data.AppSubscriptionManager
 import com.speedtracker.data.ScientificReferences
 import com.speedtracker.presentation.components.AppUpdateDialog
+import com.speedtracker.presentation.components.FilmingGuideCard
 import com.speedtracker.presentation.components.ProUpgradeDialog
 import kotlinx.coroutines.launch
 
@@ -492,6 +493,11 @@ fun SettingsScreen() {
                         }
                     }
                 }
+            }
+
+            // 2.5 Guía Rápida de Filmación
+            item {
+                FilmingGuideCard()
             }
 
             // 3. Privacidad y Descargo Deportivo (Play Store)
