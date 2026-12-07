@@ -32,12 +32,16 @@ import com.speedtracker.presentation.history.HistoryScreen
 import com.speedtracker.presentation.settings.SettingsScreen
 import com.speedtracker.presentation.splash.SplashScreen
 import com.speedtracker.presentation.splash.UserSelectionScreen
+import com.speedtracker.presentation.theme.VBTLabColors
+import com.speedtracker.presentation.theme.VBTLabTheme
 import com.speedtracker.presentation.video.TutorialGuideDialog
 import com.speedtracker.presentation.video.VideoAnalysisScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.parseColor("#090D14")
+        window.navigationBarColor = android.graphics.Color.parseColor("#0B1019")
         com.speedtracker.data.PlayBillingManager.initialize(this)
         setContent {
             SpeedTrackerApp()
@@ -47,10 +51,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun SpeedTrackerApp() {
-    MaterialTheme {
+    VBTLabTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+            color = VBTLabColors.BgCanvas
         ) {
             val context = LocalContext.current
             val userRepository = remember { UserRepository(context) }
@@ -138,82 +142,65 @@ fun SpeedTrackerApp() {
                     }
                 }
             } else {
-                // Navegación Principal con Bottom Navigation Bar
+                // Navegación Principal con Bottom Navigation Bar estilizada VBTLab Studio
                 Scaffold(
+                    containerColor = VBTLabColors.BgCanvas,
                     bottomBar = {
-                        NavigationBar(
-                            containerColor = Color(0xFF121212),
-                            contentColor = Color.White
-                        ) {
-                            NavigationBarItem(
-                                selected = currentTab == "dashboard",
-                                onClick = { currentTab = "dashboard" },
-                                icon = { Icon(Icons.Default.Home, contentDescription = "Panel") },
-                                label = { Text("Panel", fontSize = 10.sp, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.Black,
-                                    selectedTextColor = Color(0xFF00FFCC),
-                                    indicatorColor = Color(0xFF00FFCC),
-                                    unselectedIconColor = Color.Gray,
-                                    unselectedTextColor = Color.Gray
+                        Column {
+                            Divider(color = VBTLabColors.BorderSubtle, thickness = 0.8.dp)
+                            NavigationBar(
+                                containerColor = VBTLabColors.BgNavBar,
+                                contentColor = VBTLabColors.TextPrimary,
+                                tonalElevation = 0.dp
+                            ) {
+                                val navItemColors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = VBTLabColors.AccentMint,
+                                    selectedTextColor = VBTLabColors.AccentMint,
+                                    indicatorColor = VBTLabColors.AccentMint.copy(alpha = 0.16f),
+                                    unselectedIconColor = VBTLabColors.TextMuted,
+                                    unselectedTextColor = VBTLabColors.TextMuted
                                 )
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == "exercises",
-                                onClick = { currentTab = "exercises" },
-                                icon = { Icon(Icons.Default.FitnessCenter, contentDescription = "Ejercicios") },
-                                label = { Text("Ejercicios", fontSize = 10.sp, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.Black,
-                                    selectedTextColor = Color(0xFF00FFCC),
-                                    indicatorColor = Color(0xFF00FFCC),
-                                    unselectedIconColor = Color.Gray,
-                                    unselectedTextColor = Color.Gray
+                                NavigationBarItem(
+                                    selected = currentTab == "dashboard",
+                                    onClick = { currentTab = "dashboard" },
+                                    icon = { Icon(Icons.Default.Home, contentDescription = "Panel") },
+                                    label = { Text("Panel", fontSize = 10.sp, fontWeight = if (currentTab == "dashboard") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                                    colors = navItemColors
                                 )
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == "athletes",
-                                onClick = { currentTab = "athletes" },
-                                icon = { Icon(Icons.Default.People, contentDescription = "Atletas") },
-                                label = { Text("Atletas", fontSize = 10.sp, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.Black,
-                                    selectedTextColor = Color(0xFF00FFCC),
-                                    indicatorColor = Color(0xFF00FFCC),
-                                    unselectedIconColor = Color.Gray,
-                                    unselectedTextColor = Color.Gray
+                                NavigationBarItem(
+                                    selected = currentTab == "exercises",
+                                    onClick = { currentTab = "exercises" },
+                                    icon = { Icon(Icons.Default.FitnessCenter, contentDescription = "Ejercicios") },
+                                    label = { Text("Ejercicios", fontSize = 10.sp, fontWeight = if (currentTab == "exercises") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                                    colors = navItemColors
                                 )
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == "history",
-                                onClick = { currentTab = "history" },
-                                icon = { Icon(Icons.Default.History, contentDescription = "Historial") },
-                                label = { Text("Historial", fontSize = 10.sp, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.Black,
-                                    selectedTextColor = Color(0xFF00FFCC),
-                                    indicatorColor = Color(0xFF00FFCC),
-                                    unselectedIconColor = Color.Gray,
-                                    unselectedTextColor = Color.Gray
+                                NavigationBarItem(
+                                    selected = currentTab == "athletes",
+                                    onClick = { currentTab = "athletes" },
+                                    icon = { Icon(Icons.Default.People, contentDescription = "Atletas") },
+                                    label = { Text("Atletas", fontSize = 10.sp, fontWeight = if (currentTab == "athletes") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                                    colors = navItemColors
                                 )
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == "settings",
-                                onClick = { currentTab = "settings" },
-                                icon = { Icon(Icons.Default.Settings, contentDescription = "Ajustes") },
-                                label = { Text("Ajustes", fontSize = 10.sp, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.Black,
-                                    selectedTextColor = Color(0xFF00FFCC),
-                                    indicatorColor = Color(0xFF00FFCC),
-                                    unselectedIconColor = Color.Gray,
-                                    unselectedTextColor = Color.Gray
+                                NavigationBarItem(
+                                    selected = currentTab == "history",
+                                    onClick = { currentTab = "history" },
+                                    icon = { Icon(Icons.Default.History, contentDescription = "Historial") },
+                                    label = { Text("Historial", fontSize = 10.sp, fontWeight = if (currentTab == "history") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                                    colors = navItemColors
                                 )
-                            )
+                                NavigationBarItem(
+                                    selected = currentTab == "settings",
+                                    onClick = { currentTab = "settings" },
+                                    icon = { Icon(Icons.Default.Settings, contentDescription = "Ajustes") },
+                                    label = { Text("Ajustes", fontSize = 10.sp, fontWeight = if (currentTab == "settings") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                                    colors = navItemColors
+                                )
+                            }
                         }
                     }
                 ) { innerPadding ->
                     Surface(
+                        color = VBTLabColors.BgCanvas,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)

@@ -45,6 +45,7 @@ import com.speedtracker.domain.model.User
 import com.speedtracker.presentation.history.SavedPdfReportDialog
 import com.speedtracker.presentation.history.SavedVideoPlayerDialog
 import com.speedtracker.presentation.history.formatHistoryDate
+import com.speedtracker.presentation.theme.VBTLabColors
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -81,45 +82,72 @@ fun AthletesScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Fichas de Atletas", fontWeight = FontWeight.Bold) },
-                actions = {
-                    if (users.isNotEmpty()) {
-                        val isProUser = com.speedtracker.data.AppSubscriptionManager.isPro(context)
-                        FilledTonalButton(
-                            onClick = {
-                                if (com.speedtracker.data.AppSubscriptionManager.isPro(context)) {
-                                    val target = users.find { it.id == expandedUserId } ?: users.firstOrNull()
-                                    athleteForProgression = target
-                                } else {
-                                    proUpgradeReason = "Evolución e Informe (VBTLab Pro)" to
-                                        "Comparar la evolución histórica y exportar el Informe de Evolución del Atleta son funciones exclusivas de VBTLab Pro."
-                                }
-                            },
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = Color(0xFF1B322C),
-                                contentColor = Color(0xFF00FFCC)
-                            ),
-                            border = BorderStroke(1.dp, Color(0xFF00FFCC)),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            Column {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                if (isProUser) Icons.Default.TrendingUp else Icons.Default.Lock,
-                                contentDescription = "Evolución del Atleta",
-                                modifier = Modifier.size(18.dp)
+                            Surface(
+                                color = VBTLabColors.AccentMint.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(0.8.dp, VBTLabColors.AccentMint.copy(alpha = 0.45f))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.People,
+                                    contentDescription = null,
+                                    tint = VBTLabColors.AccentMint,
+                                    modifier = Modifier.padding(6.dp).size(18.dp)
+                                )
+                            }
+                            Text(
+                                "Atletas",
+                                fontWeight = FontWeight.Bold,
+                                color = VBTLabColors.TextPrimary,
+                                fontSize = 18.sp
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isProUser) "Evolución e Informe" else "Evolución PRO", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF121212),
-                    titleContentColor = Color(0xFF00FFCC)
+                    },
+                    actions = {
+                        if (users.isNotEmpty()) {
+                            val isProUser = com.speedtracker.data.AppSubscriptionManager.isPro(context)
+                            FilledTonalButton(
+                                onClick = {
+                                    if (com.speedtracker.data.AppSubscriptionManager.isPro(context)) {
+                                        val target = users.find { it.id == expandedUserId } ?: users.firstOrNull()
+                                        athleteForProgression = target
+                                    } else {
+                                        proUpgradeReason = "Evolución e Informe (VBTLab Pro)" to
+                                            "Comparar la evolución histórica y exportar el Informe de Evolución del Atleta son funciones exclusivas de VBTLab Pro."
+                                    }
+                                },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = VBTLabColors.AccentMint.copy(alpha = 0.14f),
+                                    contentColor = VBTLabColors.AccentMint
+                                ),
+                                border = BorderStroke(1.dp, VBTLabColors.AccentMint.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    if (isProUser) Icons.Default.TrendingUp else Icons.Default.Lock,
+                                    contentDescription = "Evolución del Atleta",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(if (isProUser) "Evolución" else "Evolución PRO", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = VBTLabColors.BgTopBar,
+                        titleContentColor = VBTLabColors.TextPrimary
+                    )
                 )
-            )
+                Divider(color = VBTLabColors.BorderSubtle, thickness = 0.8.dp)
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -131,15 +159,16 @@ fun AthletesScreen(
                             "La versión Gratis permite hasta ${com.speedtracker.data.AppSubscriptionManager.FREE_MAX_ATHLETES} perfiles de atleta. Desbloquea VBTLab Pro para gestionar atletas ilimitados."
                     }
                 },
-                containerColor = Color(0xFF00FFCC),
-                contentColor = Color.Black
+                containerColor = VBTLabColors.AccentMint,
+                contentColor = Color(0xFF041310),
+                shape = RoundedCornerShape(14.dp)
             ) {
                 Icon(Icons.Filled.Add, contentDescription = "Nuevo")
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Nuevo Atleta", fontWeight = FontWeight.Bold)
             }
         },
-        containerColor = Color(0xFF1E1E1E)
+        containerColor = VBTLabColors.BgCanvas
     ) { padding ->
         LazyColumn(
             modifier = Modifier

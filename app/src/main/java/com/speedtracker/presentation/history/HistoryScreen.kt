@@ -35,6 +35,7 @@ import androidx.core.content.FileProvider
 import com.speedtracker.core.report.BiomechanicalPdfReportGenerator
 import com.speedtracker.data.UserRepository
 import com.speedtracker.domain.model.Session
+import com.speedtracker.presentation.theme.VBTLabColors
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -105,22 +106,49 @@ fun HistoryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Historial Completo", fontWeight = FontWeight.Bold) },
-                actions = {
-                    if (sessions.isNotEmpty()) {
-                        IconButton(onClick = { userRepository.shareSessionsCsv(context) }) {
-                            Icon(Icons.Default.Share, contentDescription = "Exportar CSV", tint = Color(0xFF00FFCC))
+            Column {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                color = VBTLabColors.AccentMint.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(0.8.dp, VBTLabColors.AccentMint.copy(alpha = 0.45f))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.History,
+                                    contentDescription = null,
+                                    tint = VBTLabColors.AccentMint,
+                                    modifier = Modifier.padding(6.dp).size(18.dp)
+                                )
+                            }
+                            Text(
+                                "Historial Completo",
+                                fontWeight = FontWeight.Bold,
+                                color = VBTLabColors.TextPrimary,
+                                fontSize = 18.sp
+                            )
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF121212),
-                    titleContentColor = Color(0xFF00FFCC)
+                    },
+                    actions = {
+                        if (sessions.isNotEmpty()) {
+                            IconButton(onClick = { userRepository.shareSessionsCsv(context) }) {
+                                Icon(Icons.Default.Share, contentDescription = "Exportar CSV", tint = VBTLabColors.AccentMint)
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = VBTLabColors.BgTopBar,
+                        titleContentColor = VBTLabColors.TextPrimary
+                    )
                 )
-            )
+                Divider(color = VBTLabColors.BorderSubtle, thickness = 0.8.dp)
+            }
         },
-        containerColor = Color(0xFF1E1E1E)
+        containerColor = VBTLabColors.BgCanvas
     ) { padding ->
         LazyColumn(
             modifier = Modifier

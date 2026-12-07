@@ -11,16 +11,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.speedtracker.presentation.theme.VBTLabColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -49,8 +52,21 @@ fun SplashScreen(
         label = "rotation"
     )
 
+    val bootProgress by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(durationMillis = 1950, easing = FastOutSlowInEasing),
+        label = "bootProgress"
+    )
+    var started by remember { mutableStateOf(false) }
+    val animatedBar by animateFloatAsState(
+        targetValue = if (started) 1f else 0.05f,
+        animationSpec = tween(durationMillis = 1950, easing = FastOutSlowInEasing),
+        label = "splashBar"
+    )
+
     LaunchedEffect(Unit) {
-        delay(2200)
+        started = true
+        delay(2100)
         onTimeout()
     }
 
@@ -59,25 +75,52 @@ fun SplashScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0A0E17), Color(0xFF121824))
+                    colors = listOf(Color(0xFF060A11), VBTLabColors.BgCanvas, VBTLabColors.BgCanvasBottom)
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 32.dp)
         ) {
-            // Emblema Vectorial Deportivo Animado
+            // Emblema Vectorial Deportivo Animado (ADN VBTLab Studio)
             Box(
-                modifier = Modifier.size(130.dp),
+                modifier = Modifier.size(152.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val radius = (size.width / 2f) * 0.78f
 
-                    // Anillo exterior tenue
+                    // Halo radial atmosférico
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                VBTLabColors.AccentMint.copy(alpha = 0.22f),
+                                VBTLabColors.AccentCyan.copy(alpha = 0.06f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = size.minDimension * 0.56f
+                        ),
+                        radius = size.minDimension * 0.56f,
+                        center = center
+                    )
+
+                    // Anillo exterior orbital punteado
+                    drawCircle(
+                        color = Color(0xFF284255),
+                        radius = radius * 1.12f,
+                        center = center,
+                        style = Stroke(
+                            width = 1.4.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), rotationAngle * 0.4f)
+                        )
+                    )
+
+                    // Anillo exterior tenue pulsante
                     drawCircle(
                         color = Color(0x3300FFCC),
                         radius = radius * pulseScale,
@@ -85,15 +128,17 @@ fun SplashScreen(
                         style = Stroke(width = 3.dp.toPx())
                     )
 
-                    // Arco de velocidad giratorio
+                    // Arco de velocidad giratorio con gradiente
                     drawArc(
-                        color = Color(0xFF00FFCC),
+                        brush = Brush.sweepGradient(
+                            colors = listOf(VBTLabColors.AccentCyan, VBTLabColors.AccentMint, VBTLabColors.AccentCyan)
+                        ),
                         startAngle = rotationAngle,
-                        sweepAngle = 140f,
+                        sweepAngle = 155f,
                         useCenter = false,
                         topLeft = Offset(center.x - radius, center.y - radius),
                         size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
-                        style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                        style = Stroke(width = 4.8.dp.toPx(), cap = StrokeCap.Round)
                     )
 
                     // Barra horizontal blanca
@@ -194,21 +239,44 @@ fun SplashScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            // Badge Pro Edition
+            // Badge Biomechanics Studio
             Surface(
-                color = Color(0x3300FFCC),
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6600FFCC))
+                color = VBTLabColors.SurfaceElevated,
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, VBTLabColors.AccentMint.copy(alpha = 0.40f))
             ) {
                 Text(
-                    text = "PRO EDITION",
-                    color = Color(0xFF00FFCC),
+                    text = "BIOMECHANICS STUDIO",
+                    color = VBTLabColors.AccentMint,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
-                    letterSpacing = 1.5.sp,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    letterSpacing = 1.8.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // Barra de inicialización sutil
+            Box(
+                modifier = Modifier
+                    .width(148.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFF1A2533))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedBar.coerceIn(0.05f, 1f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(VBTLabColors.AccentCyan, VBTLabColors.AccentMint)
+                            )
+                        )
                 )
             }
         }

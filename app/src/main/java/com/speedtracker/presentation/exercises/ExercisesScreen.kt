@@ -37,6 +37,7 @@ import com.speedtracker.core.math.VBTExerciseFamily
 import com.speedtracker.core.math.VBTExerciseModel
 import com.speedtracker.data.ExerciseRepository
 import com.speedtracker.data.ScientificReferences
+import com.speedtracker.presentation.theme.VBTLabColors
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,46 +58,56 @@ fun ExercisesScreen() {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FitnessCenter,
-                            contentDescription = null,
-                            tint = Color(0xFF00FFCC),
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            "Ejercicios VBT",
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF00FFCC)
-                        )
-                    }
-                },
-                actions = {
-                    TextButton(onClick = { showConfirmResetAll = true }) {
-                        Icon(
-                            imageVector = Icons.Default.RestartAlt,
-                            contentDescription = "Restaurar",
-                            tint = Color(0xFFFF9800),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            "Restaurar",
-                            color = Color(0xFFFF9800),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF121212))
-            )
+            Column {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                color = VBTLabColors.AccentMint.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(0.8.dp, VBTLabColors.AccentMint.copy(alpha = 0.45f))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.FitnessCenter,
+                                    contentDescription = null,
+                                    tint = VBTLabColors.AccentMint,
+                                    modifier = Modifier.padding(6.dp).size(18.dp)
+                                )
+                            }
+                            Text(
+                                "Ejercicios VBT",
+                                fontWeight = FontWeight.Bold,
+                                color = VBTLabColors.TextPrimary,
+                                fontSize = 18.sp
+                            )
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = { showConfirmResetAll = true }) {
+                            Icon(
+                                imageVector = Icons.Default.RestartAlt,
+                                contentDescription = "Restaurar",
+                                tint = VBTLabColors.AccentAmber,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                "Restaurar",
+                                color = VBTLabColors.AccentAmber,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = VBTLabColors.BgTopBar)
+                )
+                Divider(color = VBTLabColors.BorderSubtle, thickness = 0.8.dp)
+            }
         },
-        containerColor = Color(0xFF1E1E1E)
+        containerColor = VBTLabColors.BgCanvas
     ) { padding ->
         LazyColumn(
             modifier = Modifier

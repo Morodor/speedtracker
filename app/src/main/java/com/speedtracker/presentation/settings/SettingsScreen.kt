@@ -30,6 +30,7 @@ import com.speedtracker.data.ScientificReferences
 import com.speedtracker.presentation.components.AppUpdateDialog
 import com.speedtracker.presentation.components.FilmingGuideCard
 import com.speedtracker.presentation.components.ProUpgradeDialog
+import com.speedtracker.presentation.theme.VBTLabColors
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,29 +61,39 @@ fun SettingsScreen() {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = null,
-                            tint = Color(0xFF00FFCC),
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            "Ajustes & Respaldo",
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF00FFCC)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF121212))
-            )
+            Column {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                color = VBTLabColors.AccentMint.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(0.8.dp, VBTLabColors.AccentMint.copy(alpha = 0.45f))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = null,
+                                    tint = VBTLabColors.AccentMint,
+                                    modifier = Modifier.padding(6.dp).size(18.dp)
+                                )
+                            }
+                            Text(
+                                "Ajustes & Respaldo",
+                                fontWeight = FontWeight.Bold,
+                                color = VBTLabColors.TextPrimary,
+                                fontSize = 18.sp
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = VBTLabColors.BgTopBar)
+                )
+                Divider(color = VBTLabColors.BorderSubtle, thickness = 0.8.dp)
+            }
         },
-        containerColor = Color(0xFF1E1E1E)
+        containerColor = VBTLabColors.BgCanvas
     ) { padding ->
         LazyColumn(
             modifier = Modifier

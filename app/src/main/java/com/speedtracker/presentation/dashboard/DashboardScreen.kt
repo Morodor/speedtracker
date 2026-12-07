@@ -63,6 +63,7 @@ import com.speedtracker.domain.model.Session
 import com.speedtracker.presentation.components.AppUpdateDialog
 import com.speedtracker.presentation.history.SavedPdfReportDialog
 import com.speedtracker.presentation.history.SavedVideoPlayerDialog
+import com.speedtracker.presentation.theme.VBTLabColors
 import com.speedtracker.presentation.video.TutorialGuideDialog
 import androidx.compose.material.icons.filled.SystemUpdate
 import kotlinx.coroutines.launch
@@ -157,105 +158,195 @@ fun DashboardScreen(
         }
     }
 
+    val isProHeader = remember { com.speedtracker.data.AppSubscriptionManager.isPro(context) }
+    val coachDisplayName = remember { com.speedtracker.data.AppSubscriptionManager.getCoachName(context).trim() }
+    val totalAthletesCount = remember(usersMap) { usersMap.size }
+    val bestRecordedPeakVel = remember(sessions) {
+        sessions
+            .filter { !it.activityType.startsWith("Salto", ignoreCase = true) && !it.activityType.equals("JUMP", ignoreCase = true) }
+            .maxOfOrNull { it.result } ?: 0.0
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("VBTLab", fontWeight = FontWeight.Bold)
-                        Surface(
-                            color = Color(0xFF00FFCC).copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(0.8.dp, Color(0xFF00FFCC).copy(alpha = 0.45f))
+            Column {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "v$currentVersionName",
-                                color = Color(0xFF00FFCC),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                text = androidx.compose.ui.text.buildAnnotatedString {
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = VBTLabColors.AccentMint, fontWeight = FontWeight.Black))
+                                    append("VBT")
+                                    pop()
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Color.White, fontWeight = FontWeight.Light))
+                                    append("LAB")
+                                    pop()
+                                },
+                                fontSize = 20.sp,
+                                letterSpacing = 1.6.sp
                             )
-                        }
-                    }
-                },
-                actions = {
-                    // El botón Actualizar SOLO aparece cuando realmente existe una versión más nueva disponible en GitHub
-                    val pendingRelease = availableUpdate
-                    if (pendingRelease != null) {
-                        TextButton(
-                            onClick = {
-                                showUpdateDialog = true
+                            Surface(
+                                color = VBTLabColors.SurfaceElevated,
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(0.8.dp, VBTLabColors.BorderSubtle)
+                            ) {
+                                Text(
+                                    text = "v$currentVersionName",
+                                    color = VBTLabColors.TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.SystemUpdate,
-                                contentDescription = "Nueva actualización disponible",
-                                tint = Color(0xFFFF9800),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "¡Actualizar!",
-                                color = Color(0xFFFF9800),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Surface(
+                                color = if (isProHeader) VBTLabColors.AccentMint.copy(alpha = 0.14f) else VBTLabColors.SurfaceElevated,
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (isProHeader) VBTLabColors.AccentMint.copy(alpha = 0.55f) else VBTLabColors.BorderSubtle
+                                )
+                            ) {
+                                Text(
+                                    text = if (isProHeader) "PRO ⚡" else "FREE",
+                                    color = if (isProHeader) VBTLabColors.AccentMint else VBTLabColors.TextSecondary,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.6.sp,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF121212),
-                    titleContentColor = Color(0xFF00FFCC)
+                    },
+                    actions = {
+                        val pendingRelease = availableUpdate
+                        if (pendingRelease != null) {
+                            Surface(
+                                onClick = { showUpdateDialog = true },
+                                color = VBTLabColors.AccentAmber.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, VBTLabColors.AccentAmber.copy(alpha = 0.65f)),
+                                modifier = Modifier.padding(end = 10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.SystemUpdate,
+                                        contentDescription = "Nueva actualización disponible",
+                                        tint = VBTLabColors.AccentAmber,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Actualizar",
+                                        color = VBTLabColors.AccentAmber,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = VBTLabColors.BgTopBar,
+                        titleContentColor = VBTLabColors.AccentMint
+                    )
                 )
-            )
+                Divider(color = VBTLabColors.BorderSubtle, thickness = 0.8.dp)
+            }
         },
-        containerColor = Color(0xFF1E1E1E)
+        containerColor = VBTLabColors.BgCanvas
     ) { paddingValues ->
-        // ── CUADRÍCULA 2x2 A PANTALLA COMPLETA (SIN HISTORIAL EN EL HOME) ──
+        // ── PANEL DE CONTROL PRO + CUADRÍCULA 2x2 A PANTALLA COMPLETA ──
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(VBTLabColors.BgCanvas, VBTLabColors.BgCanvasBottom)
+                    )
+                )
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Breve explicación de la app bajo el título + botón de información del servicio
+            // Hero Banner compacto de Laboratorio con métricas reales en vivo
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF14181C),
-                border = BorderStroke(1.dp, Color(0xFF00E5A3).copy(alpha = 0.22f))
+                shape = RoundedCornerShape(16.dp),
+                color = VBTLabColors.SurfaceCard,
+                border = BorderStroke(1.dp, VBTLabColors.BorderSubtle)
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "Análisis biomecánico VBT para halterofilia: mide velocidad, potencia y trayectoria de barra en video o en vivo.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFD0D5DD),
-                        lineHeight = 16.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Surface(
-                        onClick = { showServiceInfoDialog = true },
-                        shape = CircleShape,
-                        color = Color(0xFF00E5A3).copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, Color(0xFF00E5A3).copy(alpha = 0.45f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = "Información del servicio",
-                            tint = Color(0xFF00E5A3),
-                            modifier = Modifier
-                                .padding(7.dp)
-                                .size(18.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (coachDisplayName.isNotEmpty()) "Hola, $coachDisplayName" else "Laboratorio Biomecánico VBT",
+                                color = VBTLabColors.TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "Velocidad, potencia y trayectoria óptica calibrada (450 mm)",
+                                color = VBTLabColors.TextSecondary,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                maxLines = 2
+                            )
+                        }
+                        Surface(
+                            onClick = { showServiceInfoDialog = true },
+                            shape = CircleShape,
+                            color = VBTLabColors.AccentMint.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, VBTLabColors.AccentMint.copy(alpha = 0.45f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "Información del servicio",
+                                tint = VBTLabColors.AccentMint,
+                                modifier = Modifier
+                                    .padding(7.dp)
+                                    .size(17.dp)
+                            )
+                        }
+                    }
+
+                    // Franja de 3 indicadores rápidos del laboratorio
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HomeStatPill(
+                            label = "SESIONES",
+                            value = "${sessions.size}",
+                            accent = VBTLabColors.AccentMint,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HomeStatPill(
+                            label = "ATLETAS",
+                            value = "$totalAthletesCount",
+                            accent = VBTLabColors.AccentCyan,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HomeStatPill(
+                            label = "MEJOR VP",
+                            value = if (bestRecordedPeakVel > 0.05) String.format(Locale.US, "%.2f m/s", bestRecordedPeakVel) else "-- m/s",
+                            accent = VBTLabColors.AccentAmber,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -405,6 +496,42 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun HomeStatPill(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = Color(0xFF0C121C),
+        border = BorderStroke(0.8.dp, VBTLabColors.BorderSubtle)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = label,
+                color = VBTLabColors.TextMuted,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                color = accent,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 fun HomeActionGridCard(
     title: String,
     subtitle: String,
@@ -420,35 +547,35 @@ fun HomeActionGridCard(
         modifier = modifier
             .fillMaxHeight()
             .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(1.3.dp, accentColor.copy(alpha = 0.65f)),
-        shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0E1520)),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            // ── FOTOGRAFÍA REAL DE HALTEROFILIA CON MAYOR VISIBILIDAD DE FONDO ──
+            // ── FOTOGRAFÍA REAL DE HALTEROFILIA CON CONTRASTE CINEMATOGRÁFICO ──
             Image(
                 painter = painterResource(id = backgroundImageResId),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(0.55f)
+                    .alpha(0.42f)
             )
 
-            // ── VELO DEGRADADO SUAVE PARA QUE LA IMAGEN SE VEA CLARA Y EL TEXTO RESALTE ──
+            // ── VELO DEGRADADO PROFUNDO PARA LEGIBILIDAD DE STUDIO ──
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                containerColor.copy(alpha = 0.50f),
-                                containerColor.copy(alpha = 0.28f),
-                                containerColor.copy(alpha = 0.68f)
+                                Color(0xCC090E16),
+                                containerColor.copy(alpha = 0.45f),
+                                Color(0xE6090E16)
                             )
                         )
                     )
