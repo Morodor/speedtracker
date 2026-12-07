@@ -51,7 +51,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import com.speedtracker.presentation.components.DynamicAnalysisLoadingView
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -707,6 +709,8 @@ fun VideoAnalysisScreen(
     var resultSeekPosMs by remember { mutableStateOf<Long?>(null) }
     var isProcessing by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
+    var processedFramesCount by remember { mutableIntStateOf(0) }
+    var trackedFramesCount by remember { mutableIntStateOf(0) }
 
     // Mantener la pantalla encendida activamente mientras se procesa el video para evitar suspensión
     val activity = context as? android.app.Activity
@@ -854,13 +858,18 @@ fun VideoAnalysisScreen(
         }
     }
 
-    // Calibración Circular Kinovea con Disco Olímpico (45 cm)
+    // Calibración Circular Kinovea con Disco Olímpico (45 cm / 450 mm por defecto)
+    val settingsPrefs = remember { context.getSharedPreferences("speed_tracker_settings", Context.MODE_PRIVATE) }
+    val calibratedPlateDiameterMm = remember { settingsPrefs.getInt("default_plate_mm", 450).coerceIn(150, 600) }
     var isCalibrationMode by remember { mutableStateOf(false) }
     var circleCenter by remember { mutableStateOf<Offset?>(null) }
     var circleRadiusPx by remember { mutableFloatStateOf(85f) }
     var isCalibrated by remember { mutableStateOf(false) }
     var customRatioMmPerPx by remember { mutableStateOf<Double?>(null) }
     var isDetectingPlate by remember { mutableStateOf(false) }
+    var isPlateAutoZoomed by remember { mutableStateOf(false) }
+    var plateZoomAnchorCenter by remember { mutableStateOf<Offset?>(null) }
+    var plateZoomAnchorRadius by remember { mutableFloatStateOf(0f) }
     var screenBoxWidth by remember { mutableFloatStateOf(0f) }
     var screenBoxHeight by remember { mutableFloatStateOf(0f) }
 
@@ -929,6 +938,9 @@ fun VideoAnalysisScreen(
                     circleRadiusPx = screenRadius
                     calibratedPlateCenterVideo = result.center
                     calibratedPlateRadiusVideo = result.radiusPx
+                    plateZoomAnchorCenter = screenCenter
+                    plateZoomAnchorRadius = screenRadius
+                    isPlateAutoZoomed = true
                     isCalibrated = true
                 }
             } catch (e: Exception) {
@@ -1957,13 +1969,58 @@ fun VideoAnalysisScreen(
                                     }
                                 }
 
-                                // Contenedor del video renderizado centrado dentro de la caja completa
+                                // Zoom automático centrado en el disco detectado (estilo calibre de precisión)
+                                val zoomAnchor = plateZoomAnchorCenter ?: circleCenter ?: Offset(boxW / 2f, boxH * 0.65f)
+                                val zoomRad = plateZoomAnchorRadius.takeIf { it > 10f } ?: circleRadiusPx.coerceAtLeast(22f)
+                                val desiredCalZoom = if (currentMode != "JUMP" && isPlateAutoZoomed && boxW > 0f && boxH > 0f) {
+                                    (minOf(boxW, boxH) * 0.28f / zoomRad).coerceIn(1.55f, 2.85f)
+                                } else 1f
+                                val maxCalPanX = ((desiredCalZoom - 1f) * boxW / 2f).coerceAtLeast(0f)
+                                val maxCalPanY = ((desiredCalZoom - 1f) * boxH / 2f).coerceAtLeast(0f)
+                                val desiredCalTx = if (desiredCalZoom > 1.01f) {
+                                    ((boxW / 2f - zoomAnchor.x) * desiredCalZoom).coerceIn(-maxCalPanX, maxCalPanX)
+                                } else 0f
+                                val desiredCalTy = if (desiredCalZoom > 1.01f) {
+                                    ((boxH / 2f - zoomAnchor.y) * desiredCalZoom).coerceIn(-maxCalPanY, maxCalPanY)
+                                } else 0f
+
+                                val animCalZoom by androidx.compose.animation.core.animateFloatAsState(
+                                    targetValue = desiredCalZoom,
+                                    animationSpec = tween(360, easing = FastOutSlowInEasing),
+                                    label = "calPlateZoom"
+                                )
+                                val animCalTx by androidx.compose.animation.core.animateFloatAsState(
+                                    targetValue = desiredCalTx,
+                                    animationSpec = tween(360, easing = FastOutSlowInEasing),
+                                    label = "calPlateTx"
+                                )
+                                val animCalTy by androidx.compose.animation.core.animateFloatAsState(
+                                    targetValue = desiredCalTy,
+                                    animationSpec = tween(360, easing = FastOutSlowInEasing),
+                                    label = "calPlateTy"
+                                )
+
+                                var hasUserInteractedWithTracker by remember(analysisSetupStep, currentMode) { mutableStateOf(currentMode == "JUMP") }
+
+                                // Contenedor unificado (Video + Retícula) transformado por el zoom automático al disco
                                 Box(
                                     modifier = Modifier
-                                        .size(rWDp, rHDp)
-                                        .clip(RoundedCornerShape(0.dp))
-                                        .align(Alignment.Center)
+                                        .fillMaxSize()
+                                        .clipToBounds()
+                                        .graphicsLayer(
+                                            scaleX = animCalZoom,
+                                            scaleY = animCalZoom,
+                                            translationX = animCalTx,
+                                            translationY = animCalTy
+                                        )
                                 ) {
+                                    // Contenedor del video renderizado centrado dentro de la caja completa
+                                    Box(
+                                        modifier = Modifier
+                                            .size(rWDp, rHDp)
+                                            .clip(RoundedCornerShape(0.dp))
+                                            .align(Alignment.Center)
+                                    ) {
                                     AndroidView(
                                         factory = { ctx ->
                                             VideoView(ctx).apply {
@@ -2033,15 +2090,44 @@ fun VideoAnalysisScreen(
                                             contentScale = ContentScale.Fit
                                         )
                                     }
+                                    }
+
+                                    // Retícula circular Kinovea (dentro del contenedor con zoom para ajuste preciso del borde)
+                                    if (currentMode != "JUMP") {
+                                        val maxAllowedRadius = (minOf(boxW, boxH) / 2f - edgePadPx).coerceAtLeast(20f)
+                                        val clampedRadius = circleRadiusPx.coerceIn(20f, maxAllowedRadius)
+                                        val minCX = (clampedRadius + edgePadPx).coerceAtMost(boxW / 2f)
+                                        val maxCX = (boxW - clampedRadius - edgePadPx).coerceAtLeast(boxW / 2f)
+                                        val minCY = (clampedRadius + edgePadPx).coerceAtMost(boxH / 2f)
+                                        val maxCY = (boxH - clampedRadius - edgePadPx).coerceAtLeast(boxH / 2f)
+                                        val rawCenter = circleCenter ?: Offset(boxW / 2f, boxH * 0.65f)
+                                        val activeCenter = Offset(
+                                            rawCenter.x.coerceIn(minCX, maxCX),
+                                            rawCenter.y.coerceIn(minCY, maxCY)
+                                        )
+                                        KinoveaCircleReticleCanvas(
+                                            center = activeCenter,
+                                            radius = clampedRadius,
+                                            plateDiameterMm = calibratedPlateDiameterMm,
+                                            onCenterChange = {
+                                                circleCenter = it
+                                                hasUserInteractedWithTracker = true
+                                            },
+                                            onRadiusChange = {
+                                                circleRadiusPx = it
+                                                hasUserInteractedWithTracker = true
+                                            },
+                                            onInteraction = {
+                                                hasUserInteractedWithTracker = true
+                                            }
+                                        )
+                                    }
                                 }
 
-                                // Capa de ancho completo (boxW x boxH):
-                                // - En modo VBT: Círculo Tracker de 45 cm (intacto).
-                                // - En modo JUMP: Línea de Nivel de Suelo (Zapatillas) + Badge de FPS e Interpolación Sub-Frame.
+                                // Capa de controles fijos (sin zoom): badges, botón alternar zoom y overlay táctil
                                 Box(
                                     modifier = Modifier.fillMaxSize()
                                 ) {
-                                    var hasUserInteractedWithTracker by remember(analysisSetupStep, currentMode) { mutableStateOf(currentMode == "JUMP") }
                                     if (currentMode == "JUMP") {
                                         // Sin línea de piso (el tiempo de vuelo depende exclusivamente de los frames de Despegue y Aterrizaje).
                                         // Badge Superior Izquierdo en Salto: FPS reales detectados + Interpolación Sub-Frame + Lupa Pies 2x
@@ -2082,32 +2168,73 @@ fun VideoAnalysisScreen(
                                             }
                                         }
                                     } else {
-                                        val maxAllowedRadius = (minOf(boxW, boxH) / 2f - edgePadPx).coerceAtLeast(20f)
-                                        val clampedRadius = circleRadiusPx.coerceIn(20f, maxAllowedRadius)
-                                        val minCX = (clampedRadius + edgePadPx).coerceAtMost(boxW / 2f)
-                                        val maxCX = (boxW - clampedRadius - edgePadPx).coerceAtLeast(boxW / 2f)
-                                        val minCY = (clampedRadius + edgePadPx).coerceAtMost(boxH / 2f)
-                                        val maxCY = (boxH - clampedRadius - edgePadPx).coerceAtLeast(boxH / 2f)
-                                        val rawCenter = circleCenter ?: Offset(boxW / 2f, boxH * 0.65f)
-                                        val activeCenter = Offset(
-                                            rawCenter.x.coerceIn(minCX, maxCX),
-                                            rawCenter.y.coerceIn(minCY, maxCY)
-                                        )
-                                        KinoveaCircleReticleCanvas(
-                                            center = activeCenter,
-                                            radius = clampedRadius,
-                                            onCenterChange = {
-                                                circleCenter = it
-                                                hasUserInteractedWithTracker = true
-                                            },
-                                            onRadiusChange = {
-                                                circleRadiusPx = it
-                                                hasUserInteractedWithTracker = true
-                                            },
-                                            onInteraction = {
-                                                hasUserInteractedWithTracker = true
+                                        // Badge superior izquierdo: estado de auto-detección y medida del disco
+                                        Surface(
+                                            color = Color(0xD9101620),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x8800FFCC)),
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                if (isDetectingPlate) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(12.dp),
+                                                        color = Color(0xFF00FFCC),
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                    Text(
+                                                        "Detectando disco...",
+                                                        color = Color(0xFF00FFCC),
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        "🎯 Disco ${calibratedPlateDiameterMm} mm (${calibratedPlateDiameterMm / 10} cm)",
+                                                        color = Color(0xFF00FFCC),
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
                                             }
-                                        )
+                                        }
+
+                                        // Botón superior derecho: alternar entre Zoom al disco y Vista completa (1x)
+                                        Surface(
+                                            onClick = {
+                                                if (!isPlateAutoZoomed) {
+                                                    plateZoomAnchorCenter = circleCenter ?: Offset(boxW / 2f, boxH * 0.65f)
+                                                    plateZoomAnchorRadius = circleRadiusPx
+                                                    isPlateAutoZoomed = true
+                                                } else {
+                                                    isPlateAutoZoomed = false
+                                                }
+                                            },
+                                            color = Color(0xCC0D131D),
+                                            shape = CircleShape,
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x9900FFCC)),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(8.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(36.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isPlateAutoZoomed) Icons.Default.Fullscreen else Icons.Default.ZoomIn,
+                                                    contentDescription = if (isPlateAutoZoomed) "Ver encuadre completo" else "Hacer zoom al disco",
+                                                    tint = Color(0xFF00FFCC),
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
                                     }
 
                                     // Shader negro translúcido + Símbolo táctil intermitente para enseñar a mover y cambiar tamaño del tracker.
@@ -3183,7 +3310,8 @@ fun VideoAnalysisScreen(
                                             calibratedPlateRadiusVideo = nativeRadius
 
                                             val nativeDiameterPx = nativeRadius * 2f
-                                            val ratio = if (nativeDiameterPx > 5f) 0.45 / nativeDiameterPx.toDouble() else 0.0024
+                                            val plateDiameterMeters = calibratedPlateDiameterMm / 1000.0
+                                            val ratio = if (nativeDiameterPx > 5f) plateDiameterMeters / nativeDiameterPx.toDouble() else 0.0024
                                             VBTAnalyzer.setCalibratedPlate(nativeCenter, nativeRadius)
                                             VBTAnalyzer.pxToMetersRatio = ratio
                                             customRatioMmPerPx = ratio * 1000.0
@@ -3209,24 +3337,23 @@ fun VideoAnalysisScreen(
                     }
                 }
             } else if (isProcessing) {
-                // Pantalla de procesamiento
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(progress = progress, color = Color(0xFF00FFCC))
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Text(
-                        "Calculando Biomecánica... ${(progress * 100).toInt()}%",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        if (currentMode == "JUMP") "Extrayendo Tiempo de Vuelo y Potencia Sayers" else "Extrayendo Trayectoria de Barra y Velocidad VBT",
-                        color = Color.Gray,
-                        style = MaterialTheme.typography.bodySmall
+                // Pantalla de procesamiento animada con barra segmentada y contador de fotogramas en vivo
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DynamicAnalysisLoadingView(
+                        progress = progress,
+                        processedFrames = processedFramesCount,
+                        trackedFrames = trackedFramesCount,
+                        isJumpMode = currentMode == "JUMP"
                     )
                 }
 
                 LaunchedEffect(Unit) {
+                    processedFramesCount = 0
+                    trackedFramesCount = 0
+                    progress = 0f
                     val weight = activeUser?.bodyWeightKg ?: 70.0
                     val videoOutput = processVideo(
                         context = context,
@@ -3237,6 +3364,7 @@ fun VideoAnalysisScreen(
                         endMs = trimEndMs,
                         calibratedPlateCenter = calibratedPlateCenterVideo,
                         calibratedPlateRadius = calibratedPlateRadiusVideo,
+                        plateDiameterMeters = calibratedPlateDiameterMm / 1000.0,
                         calibratedJumpTakeoffMs = jumpTakeoffMs,
                         calibratedJumpLandingMs = jumpLandingMs,
                         calibratedJumpContactMs = jumpContactMs,
@@ -3247,7 +3375,11 @@ fun VideoAnalysisScreen(
                         leftJumpTakeoffMs = leftJumpTakeoffMs,
                         leftJumpLandingMs = leftJumpLandingMs,
                         rightJumpTakeoffMs = rightJumpTakeoffMs,
-                        rightJumpLandingMs = rightJumpLandingMs
+                        rightJumpLandingMs = rightJumpLandingMs,
+                        onFrameStats = { proc, trk ->
+                            processedFramesCount = proc
+                            trackedFramesCount = trk
+                        }
                     ) { p ->
                         progress = p
                     }
@@ -7188,6 +7320,7 @@ suspend fun processVideo(
     endMs: Long = 0L,
     calibratedPlateCenter: Offset? = null,
     calibratedPlateRadius: Float? = null,
+    plateDiameterMeters: Double = 0.45,
     calibratedJumpTakeoffMs: Double? = null,
     calibratedJumpLandingMs: Double? = null,
     calibratedJumpContactMs: Double? = null,
@@ -7199,6 +7332,7 @@ suspend fun processVideo(
     leftJumpLandingMs: Double? = null,
     rightJumpTakeoffMs: Double? = null,
     rightJumpLandingMs: Double? = null,
+    onFrameStats: (Int, Int) -> Unit = { _, _ -> },
     onProgress: (Float) -> Unit
 ): ProcessVideoResult = withContext(Dispatchers.IO) {
     var maxResult = 0.0
@@ -7211,6 +7345,15 @@ suspend fun processVideo(
         android.os.PowerManager.PARTIAL_WAKE_LOCK,
         "SpeedTracker:VideoProcessingWakeLock"
     )
+    var lazyPoseDetector: com.google.mlkit.vision.pose.PoseDetector? = null
+    fun getPoseDetector(): com.google.mlkit.vision.pose.PoseDetector {
+        val existing = lazyPoseDetector
+        if (existing != null) return existing
+        val options = AccuratePoseDetectorOptions.Builder()
+            .setDetectorMode(AccuratePoseDetectorOptions.SINGLE_IMAGE_MODE)
+            .build()
+        return PoseDetection.getClient(options).also { lazyPoseDetector = it }
+    }
 
     try {
         try { wakeLock?.acquire(10 * 60 * 1000L) } catch (e: Exception) {}
@@ -7223,15 +7366,11 @@ suspend fun processVideo(
             val effectiveEndMs = if (endMs in (effectiveStartMs + 100)..durationMs) endMs else durationMs
             val trimDurationMs = (effectiveEndMs - effectiveStartMs).coerceAtLeast(100L)
 
-            val options = AccuratePoseDetectorOptions.Builder()
-                .setDetectorMode(AccuratePoseDetectorOptions.SINGLE_IMAGE_MODE)
-                .build()
-            val detector = PoseDetection.getClient(options)
-
             if (mode == "VBT") {
                 VBTAnalyzer.reset()
                 if (calibratedPlateCenter != null && calibratedPlateRadius != null) {
                     VBTAnalyzer.setCalibratedPlate(calibratedPlateCenter, calibratedPlateRadius)
+                    VBTAnalyzer.calibrateWithPlate(plateDiameterMeters, calibratedPlateRadius * 2f)
                 }
             }
             if (mode == "JUMP") {
@@ -7247,111 +7386,184 @@ suspend fun processVideo(
             activePlateRadius = calibratedPlateRadius
             val rawJumpFootSamples = mutableListOf<JumpFootSample>()
             var detectedVideoH = 1920
+            var processedFrames = 0
 
-            for (i in 0..totalFrames) {
-                val timeOffsetMs = i * frameIntervalMs
-                val timeUs = (effectiveStartMs + timeOffsetMs) * 1000L
-                val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
-
-                if (bitmap != null) {
-                    try {
-                        if (mode == "JUMP") {
-                            if (bitmap.height > 0) detectedVideoH = bitmap.height
-                            val image = InputImage.fromBitmap(bitmap, 0)
-                            val pose = detector.process(image).await()
-                            val height = VerticalJumpAnalyzer.processPose(pose, timeOffsetMs, bodyWeightKg)
-                            if (height != null && height > maxResult) {
-                                maxResult = height
-                            }
-                            // En plano de salto, priorizar punta/talón/tobillo de ambos pies
-                            val lf = pose.getPoseLandmark(PoseLandmark.LEFT_FOOT_INDEX)
-                                ?: pose.getPoseLandmark(PoseLandmark.LEFT_HEEL)
-                                ?: pose.getPoseLandmark(PoseLandmark.LEFT_ANKLE)
-                            val rf = pose.getPoseLandmark(PoseLandmark.RIGHT_FOOT_INDEX)
-                                ?: pose.getPoseLandmark(PoseLandmark.RIGHT_HEEL)
-                                ?: pose.getPoseLandmark(PoseLandmark.RIGHT_ANKLE)
-                            val ptX: Float?
-                            val ptY: Float?
-                            val ptLabel: String
-                            if (lf != null && rf != null && (lf.inFrameLikelihood > 0.25f || rf.inFrameLikelihood > 0.25f)) {
-                                ptX = (lf.position.x + rf.position.x) / 2f
-                                ptY = maxOf(lf.position.y, rf.position.y)
-                                ptLabel = "Pies (Despegue)"
-                                rawJumpFootSamples.add(JumpFootSample(effectiveStartMs + timeOffsetMs, ptX, ptY, lf.position.y, rf.position.y))
+            suspend fun handleDecodedFrame(bitmap: Bitmap, timeOffsetMs: Long) {
+                try {
+                    if (mode == "JUMP") {
+                        if (bitmap.height > 0) detectedVideoH = bitmap.height
+                        val image = InputImage.fromBitmap(bitmap, 0)
+                        val pose = getPoseDetector().process(image).await()
+                        val height = VerticalJumpAnalyzer.processPose(pose, timeOffsetMs, bodyWeightKg)
+                        if (height != null && height > maxResult) {
+                            maxResult = height
+                        }
+                        // En plano de salto, priorizar punta/talón/tobillo de ambos pies
+                        val lf = pose.getPoseLandmark(PoseLandmark.LEFT_FOOT_INDEX)
+                            ?: pose.getPoseLandmark(PoseLandmark.LEFT_HEEL)
+                            ?: pose.getPoseLandmark(PoseLandmark.LEFT_ANKLE)
+                        val rf = pose.getPoseLandmark(PoseLandmark.RIGHT_FOOT_INDEX)
+                            ?: pose.getPoseLandmark(PoseLandmark.RIGHT_HEEL)
+                            ?: pose.getPoseLandmark(PoseLandmark.RIGHT_ANKLE)
+                        val ptX: Float?
+                        val ptY: Float?
+                        val ptLabel: String
+                        if (lf != null && rf != null && (lf.inFrameLikelihood > 0.25f || rf.inFrameLikelihood > 0.25f)) {
+                            ptX = (lf.position.x + rf.position.x) / 2f
+                            ptY = maxOf(lf.position.y, rf.position.y)
+                            ptLabel = "Pies (Despegue)"
+                            rawJumpFootSamples.add(JumpFootSample(effectiveStartMs + timeOffsetMs, ptX, ptY, lf.position.y, rf.position.y))
+                        } else {
+                            val lh = pose.getPoseLandmark(PoseLandmark.LEFT_HIP)
+                            val rh = pose.getPoseLandmark(PoseLandmark.RIGHT_HIP)
+                            if (lh != null && rh != null) {
+                                ptX = (lh.position.x + rh.position.x) / 2f
+                                ptY = (lh.position.y + rh.position.y) / 2f
+                                ptLabel = "Centro de Masa"
                             } else {
-                                val lh = pose.getPoseLandmark(PoseLandmark.LEFT_HIP)
-                                val rh = pose.getPoseLandmark(PoseLandmark.RIGHT_HIP)
-                                if (lh != null && rh != null) {
-                                    ptX = (lh.position.x + rh.position.x) / 2f
-                                    ptY = (lh.position.y + rh.position.y) / 2f
-                                    ptLabel = "Centro de Masa"
-                                } else {
-                                    ptX = null
-                                    ptY = null
-                                    ptLabel = ""
-                                }
+                                ptX = null
+                                ptY = null
+                                ptLabel = ""
                             }
-                            if (ptX != null && ptY != null) {
-                                trackingPoints.add(
-                                    VideoFrameTrackingPoint(
-                                        timestampMs = timeOffsetMs,
-                                        x = ptX,
-                                        y = ptY,
-                                        velocityMps = 0.0,
-                                        labelText = ptLabel
-                                    )
-                                )
-                            }
-                        } else if (mode == "VBT") {
-                            // Inicializar el tracker visual Kinovea en el primer frame disponible
-                            if (!barbellTracker.isInitialized) {
-                                val currentRadius = activePlateRadius
-                                if (activePlateCenter == null || currentRadius == null || currentRadius <= 5f) {
-                                    val image = InputImage.fromBitmap(bitmap, 0)
-                                    val initialPose = try { detector.process(image).await() } catch (e: Exception) { null }
-                                    val detected = OlympicPlateAutoDetector.detect(bitmap, initialPose)
-                                    if (detected.radiusPx > 10f) {
-                                        activePlateCenter = detected.center
-                                        activePlateRadius = detected.radiusPx
-                                    }
-                                }
-
-                                val plateCenter = activePlateCenter ?: Offset(bitmap.width * 0.5f, bitmap.height * 0.70f)
-                                val curPlateRad = activePlateRadius
-                                val plateRadius = if (curPlateRad != null && curPlateRad > 10f) curPlateRad else (minOf(bitmap.width, bitmap.height) * 0.12f)
-
-                                VBTAnalyzer.setCalibratedPlate(plateCenter, plateRadius)
-                                barbellTracker.initialize(bitmap, plateCenter, plateRadius)
-                            }
-
-                            // Rastrear la posición exacta del buje/collarín del disco (Algoritmo Kinovea ZNCC)
-                            val barPos = barbellTracker.trackFrame(bitmap)
-                            val velocity = VBTAnalyzer.processBarPosition(barPos.x, barPos.y, timeOffsetMs)
-                            if (velocity != null && velocity > maxResult) {
-                                maxResult = velocity
-                            }
-
+                        }
+                        if (ptX != null && ptY != null) {
                             trackingPoints.add(
                                 VideoFrameTrackingPoint(
                                     timestampMs = timeOffsetMs,
-                                    x = barPos.x,
-                                    y = barPos.y,
-                                    velocityMps = velocity ?: 0.0,
-                                    isConcentric = VBTAnalyzer.isConcentricActive,
-                                    isEccentric = VBTAnalyzer.isEccentricActive,
-                                    currentMeanVelocity = VBTAnalyzer.currentMeanVelocity,
-                                    currentPeakVelocity = VBTAnalyzer.currentPeakVelocity
+                                    x = ptX,
+                                    y = ptY,
+                                    velocityMps = 0.0,
+                                    labelText = ptLabel
                                 )
                             )
                         }
+                    } else if (mode == "VBT") {
+                        // Inicializar el tracker visual Kinovea en el primer frame disponible
+                        if (!barbellTracker.isInitialized) {
+                            val currentRadius = activePlateRadius
+                            if (activePlateCenter == null || currentRadius == null || currentRadius <= 5f) {
+                                val image = InputImage.fromBitmap(bitmap, 0)
+                                val initialPose = try { getPoseDetector().process(image).await() } catch (e: Exception) { null }
+                                val detected = OlympicPlateAutoDetector.detect(bitmap, initialPose)
+                                if (detected.radiusPx > 10f) {
+                                    activePlateCenter = detected.center
+                                    activePlateRadius = detected.radiusPx
+                                }
+                            }
+
+                            val plateCenter = activePlateCenter ?: Offset(bitmap.width * 0.5f, bitmap.height * 0.70f)
+                            val curPlateRad = activePlateRadius
+                            val plateRadius = if (curPlateRad != null && curPlateRad > 10f) curPlateRad else (minOf(bitmap.width, bitmap.height) * 0.12f)
+
+                            VBTAnalyzer.setCalibratedPlate(plateCenter, plateRadius)
+                            VBTAnalyzer.calibrateWithPlate(plateDiameterMeters, plateRadius * 2f)
+                            barbellTracker.initialize(bitmap, plateCenter, plateRadius)
+                        }
+
+                        // Rastrear la posición exacta del buje/collarín del disco (Algoritmo Kinovea ZNCC)
+                        val barPos = barbellTracker.trackFrame(bitmap)
+                        val velocity = VBTAnalyzer.processBarPosition(barPos.x, barPos.y, timeOffsetMs)
+                        if (velocity != null && velocity > maxResult) {
+                            maxResult = velocity
+                        }
+
+                        trackingPoints.add(
+                            VideoFrameTrackingPoint(
+                                timestampMs = timeOffsetMs,
+                                x = barPos.x,
+                                y = barPos.y,
+                                velocityMps = velocity ?: 0.0,
+                                isConcentric = VBTAnalyzer.isConcentricActive,
+                                isEccentric = VBTAnalyzer.isEccentricActive,
+                                currentMeanVelocity = VBTAnalyzer.currentMeanVelocity,
+                                currentPeakVelocity = VBTAnalyzer.currentPeakVelocity
+                            )
+                        )
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+
+            // Ruta rápida (API 28+): decodificación secuencial por lotes con getFramesAtIndex (3x-5x más rápida que random seeks)
+            var usedBatchFastPath = false
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                val totalVideoFrames = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)
+                    ?.toIntOrNull() ?: 0
+                if (totalVideoFrames > 5 && durationMs > 0L) {
+                    val videoFps = (totalVideoFrames.toDouble() / (durationMs / 1000.0)).coerceIn(10.0, 240.0)
+                    val startIdx = ((effectiveStartMs / 1000.0) * videoFps).toInt().coerceIn(0, totalVideoFrames - 1)
+                    val endIdx = ((effectiveEndMs / 1000.0) * videoFps).toInt().coerceIn(startIdx, totalVideoFrames - 1)
+                    val targetFps = 1000.0 / frameIntervalMs.toDouble()
+                    val stride = kotlin.math.round(videoFps / targetFps).toInt().coerceAtLeast(1)
+                    val spanFrames = (endIdx - startIdx + 1).coerceAtLeast(1)
+                    val batchSize = 16
+                    var cursor = startIdx
+
+                    try {
+                        while (cursor <= endIdx) {
+                            val count = minOf(batchSize, endIdx - cursor + 1)
+                            val batch = retriever.getFramesAtIndex(cursor, count)
+                            if (batch.isEmpty()) {
+                                if (processedFrames == 0) {
+                                    usedBatchFastPath = false
+                                    break
+                                } else {
+                                    cursor += count
+                                    continue
+                                }
+                            }
+                            usedBatchFastPath = true
+                            for (offset in batch.indices) {
+                                val bmp = batch[offset]
+                                val frameIdx = cursor + offset
+                                val shouldProcess = ((frameIdx - startIdx) % stride == 0) || frameIdx == endIdx
+                                if (shouldProcess) {
+                                    val timeOffsetMs = (((frameIdx - startIdx) * 1000.0) / videoFps).toLong().coerceAtLeast(0L)
+                                    handleDecodedFrame(bmp, timeOffsetMs)
+                                    processedFrames++
+                                }
+                                if (!bmp.isRecycled) bmp.recycle()
+                            }
+                            cursor += count
+                            val p = ((cursor - startIdx).toFloat() / spanFrames.toFloat()).coerceIn(0f, 1f)
+                            val procSnap = processedFrames
+                            val trkSnap = trackingPoints.size
+                            withContext(Dispatchers.Main) {
+                                onProgress(p)
+                                onFrameStats(procSnap, trkSnap)
+                            }
+                        }
                     } catch (e: Exception) {
                         e.printStackTrace()
+                        if (processedFrames == 0) {
+                            usedBatchFastPath = false
+                        }
                     }
                 }
+            }
 
-                withContext(Dispatchers.Main) {
-                    if (totalFrames > 0) {
-                        onProgress((i.toFloat() / totalFrames.toFloat()).coerceIn(0f, 1f))
+            // Fallback compatible (API < 28 o contenedores sin índice de frames)
+            if (!usedBatchFastPath) {
+                for (i in 0..totalFrames) {
+                    val timeOffsetMs = i * frameIntervalMs
+                    val timeUs = (effectiveStartMs + timeOffsetMs) * 1000L
+                    val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+
+                    if (bitmap != null) {
+                        handleDecodedFrame(bitmap, timeOffsetMs)
+                        processedFrames++
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                    }
+
+                    val p = (i.toFloat() / totalFrames.toFloat()).coerceIn(0f, 1f)
+                    val procSnap = processedFrames
+                    val trkSnap = trackingPoints.size
+                    withContext(Dispatchers.Main) {
+                        if (totalFrames > 0) {
+                            onProgress(p)
+                            onFrameStats(procSnap, trkSnap)
+                        }
                     }
                 }
             }
@@ -7477,6 +7689,7 @@ suspend fun processVideo(
     } catch (e: Exception) {
         e.printStackTrace()
     } finally {
+        try { lazyPoseDetector?.close() } catch (_: Exception) {}
         if (wakeLock?.isHeld == true) {
             try { wakeLock.release() } catch (e: Exception) {}
         }

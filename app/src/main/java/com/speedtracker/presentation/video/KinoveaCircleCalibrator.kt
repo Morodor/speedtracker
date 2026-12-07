@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +39,7 @@ fun KinoveaCircleReticleCanvas(
     onCenterChange: (Offset) -> Unit,
     onRadiusChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    plateDiameterMm: Int = 450,
     onInteraction: () -> Unit = {}
 ) {
     val currentCenter by rememberUpdatedState(center)
@@ -199,6 +201,56 @@ fun KinoveaCircleReticleCanvas(
             color = Color.Black,
             radius = 4.dp.toPx(),
             center = handleCenter
+        )
+
+        // 7. Calibre vertical + etiqueta de medida del disco (ej. "450 mm")
+        drawLine(
+            color = Color(0x9900E5FF),
+            start = Offset(drawCenter.x, drawCenter.y - drawR),
+            end = Offset(drawCenter.x, drawCenter.y + drawR),
+            strokeWidth = 1.6.dp.toPx()
+        )
+        val labelText = "$plateDiameterMm mm"
+        val densityScale = density
+        val textPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.WHITE
+            textSize = 11f * densityScale
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textAlign = android.graphics.Paint.Align.LEFT
+        }
+        val textBounds = android.graphics.Rect()
+        textPaint.getTextBounds(labelText, 0, labelText.length, textBounds)
+        val padH = 6f * densityScale
+        val padV = 4f * densityScale
+        val pillW = textBounds.width() + padH * 2f
+        val pillH = textBounds.height() + padV * 2f
+        val preferredLeft = drawCenter.x + 10f * densityScale
+        val pillLeft = if (preferredLeft + pillW < size.width - 6f * densityScale) {
+            preferredLeft
+        } else {
+            (drawCenter.x - pillW - 10f * densityScale).coerceAtLeast(6f * densityScale)
+        }
+        val pillTop = (drawCenter.y - pillH / 2f).coerceIn(6f * densityScale, (size.height - pillH - 6f * densityScale).coerceAtLeast(6f * densityScale))
+        val pillRect = android.graphics.RectF(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH)
+        val bgPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.argb(215, 10, 16, 24)
+            style = android.graphics.Paint.Style.FILL
+        }
+        val borderPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.argb(190, 0, 255, 204)
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 1.2f * densityScale
+        }
+        drawContext.canvas.nativeCanvas.drawRoundRect(pillRect, 6f * densityScale, 6f * densityScale, bgPaint)
+        drawContext.canvas.nativeCanvas.drawRoundRect(pillRect, 6f * densityScale, 6f * densityScale, borderPaint)
+        drawContext.canvas.nativeCanvas.drawText(
+            labelText,
+            pillLeft + padH,
+            pillTop + padV + textBounds.height(),
+            textPaint
         )
     }
 }
