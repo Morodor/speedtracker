@@ -3504,6 +3504,7 @@ fun VideoAnalysisScreen(
                 var selectedComplexViewIndex by remember(selectedExerciseSequence) { mutableIntStateOf(-1) }
                 var showComplexViewPicker by remember { mutableStateOf(false) }
                 var isResultVideoFullscreen by remember { mutableStateOf(false) }
+                var fullscreenInitialSeekMs by remember { mutableStateOf<Long?>(null) }
 
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val viewportHeight = maxHeight
@@ -3540,7 +3541,7 @@ fun VideoAnalysisScreen(
                                         onCurrentPositionChange = { previewPlaybackPosMs = it },
                                         isFullscreen = false,
                                         onToggleFullscreen = {
-                                            resultSeekPosMs = previewPlaybackPosMs
+                                            fullscreenInitialSeekMs = previewPlaybackPosMs
                                             isResultVideoFullscreen = true
                                         },
                                         modifier = Modifier
@@ -3588,7 +3589,7 @@ fun VideoAnalysisScreen(
                                                 mode = currentMode ?: "VBT",
                                                 barbellLoadKg = currentLoadKg,
                                                 calibratedPlateRadius = calibratedPlateRadiusVideo,
-                                                externalSeekPosMs = previewPlaybackPosMs,
+                                                externalSeekPosMs = fullscreenInitialSeekMs,
                                                 onCurrentPositionChange = { previewPlaybackPosMs = it },
                                                 isFullscreen = true,
                                                 onToggleFullscreen = {
@@ -5435,36 +5436,69 @@ fun KinematicTelemetryChart(
                     )
                 }
 
-                // Chips para alternar métricas
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("Velocidad", "Aceleración", "Ambas").forEachIndexed { idx, label ->
-                        val isSelected = telemetryMode == idx
-                        val activeColor = when (idx) {
-                            0 -> Color(0xFF00FFCC)
-                            1 -> Color(0xFFFF9100)
-                            else -> Color(0xFFE0E0E0)
-                        }
-                        Surface(
-                            onClick = { telemetryMode = idx },
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isSelected) activeColor.copy(alpha = 0.22f) else Color(0xFF1C222C),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (isSelected) activeColor else Color(0xFF2D3542)
-                            ),
-                            modifier = Modifier.height(22.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 7.dp)
-                            ) {
-                                Text(
-                                    label,
-                                    color = if (isSelected) activeColor else Color.Gray,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
+                // Chips interactivos independientes: Velocidad y Aceleración (ambos encendidos por defecto, nunca ambos apagados)
+                val isVelocityOn = telemetryMode == 0 || telemetryMode == 2
+                val isAccelerationOn = telemetryMode == 1 || telemetryMode == 2
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        onClick = {
+                            telemetryMode = when {
+                                isVelocityOn && isAccelerationOn -> 1 // Apagar velocidad, mantener aceleración
+                                !isVelocityOn -> 2 // Encender ambos
+                                else -> telemetryMode // Nunca permitir ambos apagados
                             }
+                        },
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (isVelocityOn) Color(0xFF00FFCC).copy(alpha = 0.22f) else Color(0xFF1C222C),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (isVelocityOn) Color(0xFF00FFCC) else Color(0xFF2D3542)
+                        ),
+                        modifier = Modifier.height(24.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                "Velocidad",
+                                color = if (isVelocityOn) Color(0xFF00FFCC) else Color.Gray,
+                                fontSize = 10.sp,
+                                fontWeight = if (isVelocityOn) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            telemetryMode = when {
+                                isAccelerationOn && isVelocityOn -> 0 // Apagar aceleración, mantener velocidad
+                                !isAccelerationOn -> 2 // Encender ambos
+                                else -> telemetryMode // Nunca permitir ambos apagados
+                            }
+                        },
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (isAccelerationOn) Color(0xFFFF9100).copy(alpha = 0.22f) else Color(0xFF1C222C),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (isAccelerationOn) Color(0xFFFF9100) else Color(0xFF2D3542)
+                        ),
+                        modifier = Modifier.height(24.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                "Aceleración",
+                                color = if (isAccelerationOn) Color(0xFFFF9100) else Color.Gray,
+                                fontSize = 10.sp,
+                                fontWeight = if (isAccelerationOn) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
@@ -6843,58 +6877,30 @@ fun AnalysisResultVideoPreview(
                     }
                 }
 
-                // Badge Superior Derecho + Botón de Pantalla Completa
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                // Botón de Pantalla Completa en la esquina inferior derecha (sin badge redundante de Vista Previa)
+                if (onToggleFullscreen != null) {
                     Surface(
-                        color = Color(0xDD00221A),
-                        shape = RoundedCornerShape(6.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x9900FFCC))
+                        onClick = onToggleFullscreen,
+                        color = Color(0xCC0D131D),
+                        shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xAA00FFCC)),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(
+                                end = 10.dp,
+                                bottom = if (showTelemetryOverlay && trackingPoints.size > 1) (previewHeight * 0.20f + 8.dp) else 10.dp
+                            )
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Box(
+                            modifier = Modifier.size(34.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .background(Color(0xFF00FFCC), CircleShape)
+                            Icon(
+                                imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                contentDescription = if (isFullscreen) "Salir de pantalla completa" else "Pantalla completa",
+                                tint = Color(0xFF00FFCC),
+                                modifier = Modifier.size(20.dp)
                             )
-                            Text(
-                                "VISTA PREVIA",
-                                color = Color(0xFF00FFCC),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-
-                    if (onToggleFullscreen != null) {
-                        Surface(
-                            onClick = onToggleFullscreen,
-                            color = Color(0xCC0D131D),
-                            shape = RoundedCornerShape(7.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x9900FFCC))
-                        ) {
-                            Box(
-                                modifier = Modifier.size(30.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                    contentDescription = if (isFullscreen) "Salir de pantalla completa" else "Pantalla completa",
-                                    tint = Color(0xFF00FFCC),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
                         }
                     }
                 }

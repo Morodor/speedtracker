@@ -592,10 +592,10 @@ object BiomechanicalPdfReportGenerator {
             paint.style = Paint.Style.FILL
         }
 
-        // 5. Tabla de Métricas Biomecánicas (2 Columnas x 5 Filas)
-        val tableTop = 355f
+        // 5. Tabla de Métricas Biomecánicas (2 Columnas x 5 Filas) con márgenes internos cómodos
+        val tableTop = 358f
         textPaint.color = sectionTitleColor
-        textPaint.textSize = 9.2f
+        textPaint.textSize = 9.4f
         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         val metricsHeader = if (isMultiRepOrComplex) "MÉTRICAS CINEMÁTICAS (MEJOR REPETICIÓN / PICO DEL SET)" else "MÉTRICAS CINEMÁTICAS & DINÁMICAS REGISTRADAS"
         canvas.drawText(metricsHeader, 24f, tableTop, textPaint)
@@ -616,335 +616,79 @@ object BiomechanicalPdfReportGenerator {
             Triple("Desvío de Barra (Drift)", if (horizontalDeviationCm != null) "${String.format(Locale.US, "%.1f", horizontalDeviationCm)} cm" else "-- cm", if ((horizontalDeviationCm ?: 0.0) <= 12.0) "Trayectoria vertical óptima y limpia" else "Desvío horizontal hacia adelante")
         )
 
-        val rowHeight = 20.5f
+        val rowHeight = 28f
+        val rowGap = 4f
         val colWidth = 270f
-        val startY = tableTop + 5f
+        val startY = tableTop + 8f
 
         // Dibujar Columna Izquierda
         for (row in 0 until 5) {
-            val ry = startY + row * (rowHeight + 2f)
+            val ry = startY + row * (rowHeight + rowGap)
             val cardR = RectF(20f, ry, 20f + colWidth, ry + rowHeight)
             paint.color = cardBgColor
-            canvas.drawRoundRect(cardR, 4f, 4f, paint)
+            canvas.drawRoundRect(cardR, 5f, 5f, paint)
             paint.color = rowBorderColor
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1f
-            canvas.drawRoundRect(cardR, 4f, 4f, paint)
+            canvas.drawRoundRect(cardR, 5f, 5f, paint)
             paint.style = Paint.Style.FILL
 
             val (title, value, sub) = metricsLeft[row]
             textPaint.color = labelTextColor
-            textPaint.textSize = 7.8f
+            textPaint.textSize = 8.0f
             textPaint.typeface = Typeface.DEFAULT
-            canvas.drawText(title, 26f, ry + 11f, textPaint)
+            canvas.drawText(title, 30f, ry + 12.5f, textPaint)
 
             textPaint.color = primaryTextColor
-            textPaint.textSize = 9.2f
+            textPaint.textSize = 9.4f
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             val valW = textPaint.measureText(value)
-            canvas.drawText(value, 20f + colWidth - valW - 8f, ry + 11.5f, textPaint)
+            canvas.drawText(value, 20f + colWidth - valW - 10f, ry + 13f, textPaint)
 
             textPaint.color = subTextColor
-            textPaint.textSize = 6.8f
+            textPaint.textSize = 6.9f
             textPaint.typeface = Typeface.DEFAULT
-            canvas.drawText(sub, 26f, ry + 20.5f, textPaint)
+            canvas.drawText(sub, 30f, ry + 23f, textPaint)
         }
 
         // Dibujar Columna Derecha
         for (row in 0 until 5) {
-            val ry = startY + row * (rowHeight + 2f)
-            val rx = 25f + colWidth + 5f
+            val ry = startY + row * (rowHeight + rowGap)
+            val rx = 25f + colWidth + 10f
             val cardR = RectF(rx, ry, rx + colWidth, ry + rowHeight)
             paint.color = cardBgColor
-            canvas.drawRoundRect(cardR, 4f, 4f, paint)
+            canvas.drawRoundRect(cardR, 5f, 5f, paint)
             paint.color = rowBorderColor
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1f
-            canvas.drawRoundRect(cardR, 4f, 4f, paint)
+            canvas.drawRoundRect(cardR, 5f, 5f, paint)
             paint.style = Paint.Style.FILL
 
             val (title, value, sub) = metricsRight[row]
             textPaint.color = labelTextColor
-            textPaint.textSize = 7.8f
+            textPaint.textSize = 8.0f
             textPaint.typeface = Typeface.DEFAULT
-            canvas.drawText(title, rx + 8f, ry + 11f, textPaint)
+            canvas.drawText(title, rx + 10f, ry + 12.5f, textPaint)
 
             textPaint.color = accentHighlightColor
-            textPaint.textSize = 9.2f
+            textPaint.textSize = 9.4f
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             val valW = textPaint.measureText(value)
-            canvas.drawText(value, rx + colWidth - valW - 8f, ry + 11.5f, textPaint)
+            canvas.drawText(value, rx + colWidth - valW - 10f, ry + 13f, textPaint)
 
             textPaint.color = subTextColor
-            textPaint.textSize = 6.8f
+            textPaint.textSize = 6.9f
             textPaint.typeface = Typeface.DEFAULT
-            canvas.drawText(sub, rx + 8f, ry + 20.5f, textPaint)
+            canvas.drawText(sub, rx + 10f, ry + 23f, textPaint)
         }
 
-        var nextSectionY = startY + 5 * (rowHeight + 2f) + 6f
-
-        // 6. Tarjeta Especial: ANÁLISIS DE SERIE MULTI-REP / DESGLOSE DE COMPLEX (si hay > 1 repetición)
-        if (isMultiRepOrComplex) {
-            val multiRepTop = nextSectionY
-            val multiRepHeight = 58f
-            val multiRepRect = RectF(20f, multiRepTop, 575f, multiRepTop + multiRepHeight)
-
-            paint.color = Color.parseColor("#0F172A")
-            paint.style = Paint.Style.FILL
-            canvas.drawRoundRect(multiRepRect, 6f, 6f, paint)
-
-            paint.color = Color.parseColor("#00FFCC")
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1f
-            canvas.drawRoundRect(multiRepRect, 6f, 6f, paint)
-            paint.style = Paint.Style.FILL
-
-            // Título de la tarjeta Multi-Rep
-            textPaint.color = Color.parseColor("#00FFCC")
-            textPaint.textSize = 8.8f
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            canvas.drawText("📊 DESGLOSE DE SERIE / COMPLEX • PROGRESIÓN Y RETENCIÓN DE VELOCIDAD", 30f, multiRepTop + 14f, textPaint)
-
-            // Pérdida total badge a la derecha
-            val lossColor = when {
-                maxVelocityLoss <= 10.0 -> Color.parseColor("#10B981") // Verde
-                maxVelocityLoss <= 20.0 -> Color.parseColor("#F59E0B") // Ámbar
-                else -> Color.parseColor("#EF4444") // Rojo
-            }
-            textPaint.color = lossColor
-            textPaint.textSize = 8.5f
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            val lossBadgeText = "Pérdida Total: -${String.format(Locale.US, "%.1f", maxVelocityLoss)}%"
-            val lbW = textPaint.measureText(lossBadgeText)
-            canvas.drawText(lossBadgeText, 565f - lbW, multiRepTop + 14f, textPaint)
-
-            // Fila de Repeticiones / Fases del complex
-            val repsCount = finalReps.size.coerceAtMost(6)
-            val totalAvailableW = 535f
-            val gap = 5f
-            val repW = (totalAvailableW - (repsCount - 1) * gap) / repsCount
-            val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
-
-            for (idx in 0 until repsCount) {
-                val r = finalReps[idx]
-                val rx = 30f + idx * (repW + gap)
-                val ry = multiRepTop + 22f
-                val rBox = RectF(rx, ry, rx + repW, ry + 40f)
-
-                paint.color = Color.parseColor("#1E293B")
-                canvas.drawRoundRect(rBox, 3f, 3f, paint)
-
-                val isBest = (r.peakVelocity == bestPeak)
-                val borderC = if (isBest) Color.parseColor("#10B981") else Color.parseColor("#334155")
-                paint.color = borderC
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = if (isBest) 1f else 0.6f
-                canvas.drawRoundRect(rBox, 3f, 3f, paint)
-                paint.style = Paint.Style.FILL
-
-                // Rep / Ejercicio del Complex Label
-                textPaint.color = if (isBest) Color.parseColor("#34D399") else Color.parseColor("#94A3B8")
-                textPaint.textSize = 7.2f
-                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                val rawPhaseName = exerciseSequenceNames.getOrNull(idx)
-                val rLabel = if (!rawPhaseName.isNullOrBlank()) {
-                    val candidate = "${idx + 1}. $rawPhaseName"
-                    var cut = candidate
-                    while (cut.length > 6 && textPaint.measureText(cut) > repW - 8f) {
-                        cut = cut.dropLast(1)
-                    }
-                    if (cut.length < candidate.length) "$cut." else candidate
-                } else if (isMultiRepOrComplex && (exerciseName.contains("+") || exerciseName.contains("Complex", ignoreCase = true))) {
-                    "Fase ${idx + 1}"
-                } else {
-                    "Rep ${idx + 1}"
-                }
-                canvas.drawText(rLabel, rx + 4f, ry + 11f, textPaint)
-
-                // Peak & Mean Velocity
-                textPaint.color = Color.WHITE
-                textPaint.textSize = 8.2f
-                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                canvas.drawText(String.format(Locale.US, "VP %.2f | MV %.2f", r.peakVelocity, r.meanVelocity), rx + 4f, ry + 23f, textPaint)
-
-                // Loss badge or Best tag
-                textPaint.textSize = 7f
-                if (isBest) {
-                    textPaint.color = Color.parseColor("#10B981")
-                    canvas.drawText("★ PICO MÁX", rx + 4f, ry + 34f, textPaint)
-                } else {
-                    val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
-                    textPaint.color = if (dropPct <= 10.0) Color.parseColor("#38BDF8") else if (dropPct <= 20.0) Color.parseColor("#F59E0B") else Color.parseColor("#EF4444")
-                    canvas.drawText(String.format(Locale.US, "-%.1f%%", dropPct), rx + 4f, ry + 34f, textPaint)
-                }
-            }
-
-            nextSectionY = multiRepTop + multiRepHeight + 8f
-        }
-
-        // 7. Tarjeta de Interpretación Biomecánica & Recomendaciones Técnicas
+        val nextSectionY = startY + 5 * (rowHeight + rowGap) + 8f
         val hasTelemetryChart = trackingPoints.size >= 3
-        val chartReservedHeight = if (hasTelemetryChart) 148f else 0f
-        val interpTop = nextSectionY
-        val interpBottomLimit = if (hasTelemetryChart) (814f - chartReservedHeight - 6f) else 812f
-        val interpRect = RectF(20f, interpTop, 575f, interpBottomLimit)
-        paint.color = Color.parseColor("#0F172A")
-        paint.style = Paint.Style.FILL
-        canvas.drawRoundRect(interpRect, 8f, 8f, paint)
-        paint.color = Color.parseColor("#1E293B")
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1f
-        canvas.drawRoundRect(interpRect, 8f, 8f, paint)
-        paint.style = Paint.Style.FILL
 
-        val isCompactInterp = (interpBottomLimit - interpTop) < 152f
-
-        // Título de la tarjeta y línea divisoria
-        textPaint.color = Color.parseColor("#00FFCC")
-        textPaint.textSize = if (isCompactInterp) 8.8f else 9.5f
-        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("⚡ INTERPRETACIÓN BIOMECÁNICA & RECOMENDACIONES TÉCNICAS", 34f, interpTop + 15f, textPaint)
-
-        paint.color = Color.parseColor("#334155")
-        canvas.drawLine(34f, interpTop + 20f, 561f, interpTop + 20f, paint)
-
-        val eval = evaluateLift(
-            peakVelocity = peakVelocity,
-            loadKg = loadKg,
-            pctOneRM = pctOneRM,
-            horizontalDeviationCm = horizontalDeviationCm,
-            relativeWattsPerKg = relativeWattsPerKg,
-            peakForceN = peakForceN,
-            workJoules = workJoules,
-            timeToPeakMs = timeToPeakMs,
-            rfdNPerSec = rfdNPerSec,
-            multiReps = finalReps,
-            exerciseName = exerciseName
-        )
-
-        val marginX = 34f
-        val contentW = 527f
-        var curY = interpTop + (if (isCompactInterp) 28f else 30f)
-
-        // Barra Visual de Reserva de Velocidad sobre el Umbral Oficial (VP en DLP / VMP en Ley de Hill)
-        val measuredMetric = if (usesPeakMetric) peakVelocity else (vmpVelocity ?: meanVelocity)
-        val speedReserve = (measuredMetric - effectiveMvt).coerceAtLeast(0.0)
-        val gaugeRect = RectF(marginX, curY - 5f, 561f, curY + 13f)
-        paint.color = Color.parseColor("#1E293B")
-        canvas.drawRoundRect(gaugeRect, 4f, 4f, paint)
-
-        val fillFrac = ((measuredMetric / (effectiveMvt * 1.6).coerceAtLeast(0.45)).toFloat()).coerceIn(0.12f, 1f)
-        val fillRect = RectF(marginX, curY - 5f, marginX + contentW * fillFrac, curY + 13f)
-        paint.color = if (speedReserve >= (if (usesPeakMetric) 0.25 else 0.15)) Color.parseColor("#2600FFCC") else Color.parseColor("#26F59E0B")
-        canvas.drawRoundRect(fillRect, 4f, 4f, paint)
-
-        paint.color = Color.parseColor("#334155")
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 0.7f
-        canvas.drawRoundRect(gaugeRect, 4f, 4f, paint)
-        paint.style = Paint.Style.FILL
-
-        textPaint.color = Color.parseColor("#00FFCC")
-        textPaint.textSize = 7.3f
-        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        val mvtBarText = if (usesPeakMetric) {
-            String.format(
-                Locale.US,
-                "⚡ PERFIL VP (DLP): Vel. Pico %.2f m/s  |  Umbral 1RM (VP): %.2f m/s  |  Reserva de Velocidad: +%.2f m/s",
-                measuredMetric,
-                effectiveMvt,
-                speedReserve
-            )
-        } else {
-            String.format(
-                Locale.US,
-                "⚡ PERFIL VMP (HILL): VMP %.2f m/s  |  Umbral 1RM (VMP): %.2f m/s  |  Reserva de Velocidad: +%.2f m/s",
-                measuredMetric,
-                effectiveMvt,
-                speedReserve
-            )
-        }
-        canvas.drawText(mvtBarText, marginX + 8f, curY + 6.8f, textPaint)
-        curY += if (isCompactInterp) 21f else 24f
-
-        // Bloque 1: Zona de Velocidad y Potencia
-        textPaint.color = Color.parseColor("#00E5FF")
-        textPaint.textSize = if (isCompactInterp) 7.8f else 8.2f
-        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText("• ZONA CINEMÁTICA: ${eval.velocityZoneTag}", marginX, curY, textPaint)
-        curY += if (isCompactInterp) 9.5f else 10.5f
-
-        textPaint.color = Color.parseColor("#E2E8F0")
-        textPaint.textSize = if (isCompactInterp) 7.3f else 7.7f
-        textPaint.typeface = Typeface.DEFAULT
-        curY = drawWrappedParagraph(canvas, eval.velocityZoneDetail, marginX + 8f, curY, contentW - 10f, if (isCompactInterp) 9f else 9.8f, textPaint)
-
-        textPaint.color = Color.parseColor("#94A3B8")
-        textPaint.textSize = 7.0f
-        val potLine = "Potencia relativa: ${String.format(Locale.US, "%.1f", relativeWattsPerKg)} W/kg  |  Fuerza pico: ${peakForceN.toInt()} N  |  Trabajo: ${workJoules.toInt()} J"
-        canvas.drawText(potLine, marginX + 8f, curY + 1.5f, textPaint)
-        curY += if (isCompactInterp) 10.5f else 12f
-
-        // Bloque 2: Fatiga Intraserie / Dinámica del Complex o Trayectoria
-        val block2Title = if (isMultiRepOrComplex) "• DINÁMICA DE SERIE & FATIGA: ${eval.fatigueTag ?: "PERFIL DE PÉRDIDA DE VELOCIDAD"}" else "• CONTROL TÉCNICO: ${eval.driftTag}"
-        textPaint.color = Color.parseColor("#FFD600")
-        textPaint.textSize = if (isCompactInterp) 7.8f else 8.2f
-        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        canvas.drawText(block2Title, marginX, curY, textPaint)
-        curY += if (isCompactInterp) 9.5f else 10.5f
-
-        textPaint.color = Color.parseColor("#E2E8F0")
-        textPaint.textSize = if (isCompactInterp) 7.3f else 7.7f
-        textPaint.typeface = Typeface.DEFAULT
-        val block2Detail = if (isMultiRepOrComplex && eval.fatigueDetail != null) eval.fatigueDetail else eval.driftDetail
-        curY = drawWrappedParagraph(canvas, block2Detail, marginX + 8f, curY, contentW - 10f, if (isCompactInterp) 9f else 9.8f, textPaint)
-
-        textPaint.color = Color.parseColor("#94A3B8")
-        textPaint.textSize = 7.0f
-        val block2Sub = if (isMultiRepOrComplex) {
-            "Control de barra: ${eval.driftTag} | Desvío: ${if (horizontalDeviationCm != null) "${String.format(Locale.US, "%.1f", horizontalDeviationCm)} cm" else "-- cm"}"
-        } else {
-            eval.rfdDetail
-        }
-        canvas.drawText(block2Sub, marginX + 8f, curY + 1.5f, textPaint)
-        curY += if (isCompactInterp) 10f else 11.5f
-
-        // Bloque 3: Caja de Prescripción de Carga Práctica para la Próxima Serie
-        val recBoxTop = curY
-        if (interpBottomLimit - recBoxTop >= 26f) {
-            textPaint.color = Color.parseColor("#F8FAFC")
-            textPaint.textSize = if (isCompactInterp) 7.1f else 7.5f
-            textPaint.typeface = Typeface.DEFAULT
-            val estimatedRecLines = estimateWrappedLines(eval.loadRecommendation, contentW - 18f, textPaint)
-            val recBoxHeight = (18f + estimatedRecLines * 9.5f + 6f)
-                .coerceAtLeast(28f)
-                .coerceAtMost((interpBottomLimit - recBoxTop - 4f).coerceAtLeast(26f))
-
-            val recBox = RectF(marginX, recBoxTop, 561f, recBoxTop + recBoxHeight)
-            paint.color = Color.parseColor("#1E293B")
-            paint.style = Paint.Style.FILL
-            canvas.drawRoundRect(recBox, 5f, 5f, paint)
-            paint.color = Color.parseColor("#00FFCC")
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 0.8f
-            canvas.drawRoundRect(recBox, 5f, 5f, paint)
-            paint.style = Paint.Style.FILL
-
-            textPaint.color = Color.parseColor("#00FFCC")
-            textPaint.textSize = if (isCompactInterp) 7.4f else 7.8f
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            canvas.drawText("🎯 PRESCRIPCIÓN PARA LA SIGUIENTE SERIE:", marginX + 8f, recBoxTop + 11f, textPaint)
-
-            textPaint.color = Color.parseColor("#F8FAFC")
-            textPaint.textSize = if (isCompactInterp) 7.0f else 7.4f
-            textPaint.typeface = Typeface.DEFAULT
-            drawWrappedParagraph(canvas, eval.loadRecommendation, marginX + 8f, recBoxTop + 21f, contentW - 18f, 9.2f, textPaint)
-        }
-
-        // 7B. Gráfico de Telemetría Cinemática + Comparativa de Velocidades de Cada Pico debajo de la Telemetría
+        // 6. Gráfico de Telemetría Cinemática en Página 1 (espacioso y legible; Desglose e Interpretación pasan a Página 2)
         if (hasTelemetryChart) {
-            val chartTop = interpBottomLimit + 6f
-            val chartBottom = 814f
+            val chartTop = nextSectionY
+            val chartBottom = 804f
             val chartRect = RectF(20f, chartTop, 575f, chartBottom)
             paint.color = Color.parseColor("#0F172A")
             paint.style = Paint.Style.FILL
@@ -956,16 +700,16 @@ object BiomechanicalPdfReportGenerator {
             paint.style = Paint.Style.FILL
 
             textPaint.color = Color.parseColor("#00FFCC")
-            textPaint.textSize = 8.4f
+            textPaint.textSize = 9.0f
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            canvas.drawText("📈 TELEMETRÍA CINEMÁTICA • CURVA DE VELOCIDAD (m/s) & ACELERACIÓN", 32f, chartTop + 14f, textPaint)
+            canvas.drawText("📈 TELEMETRÍA CINEMÁTICA • CURVA DE VELOCIDAD (m/s) & ACELERACIÓN", 34f, chartTop + 17f, textPaint)
 
             // Leyenda derecha
-            textPaint.textSize = 7.2f
+            textPaint.textSize = 7.6f
             textPaint.color = Color.parseColor("#00FFCC")
-            canvas.drawText("● Vel (m/s)", 420f, chartTop + 14f, textPaint)
+            canvas.drawText("● Vel (m/s)", 420f, chartTop + 17f, textPaint)
             textPaint.color = Color.parseColor("#FF9800")
-            canvas.drawText("● Acel (m/s²)", 480f, chartTop + 14f, textPaint)
+            canvas.drawText("● Acel (m/s²)", 485f, chartTop + 17f, textPaint)
 
             // Extraer todos los picos reales de la curva (y cruzar con repsList) para marcarlos y compararlos debajo
             val sortedPts = trackingPoints.sortedBy { it.timestampMs }
@@ -1222,14 +966,14 @@ object BiomechanicalPdfReportGenerator {
                     isBestPk -> "R${pk.repIndex} ★ Ref"
                     else -> String.format(Locale.US, "R%d (-%.0f%%)", pk.repIndex, dropPct)
                 }
-                canvas.drawText(headerTag, rx + 4f, stripTop + 10.5f, textPaint)
+                canvas.drawText(headerTag, rx + 7f, stripTop + 10.5f, textPaint)
 
                 // Valor de velocidad del pico
                 textPaint.color = Color.WHITE
-                textPaint.textSize = if (countPk > 7) 7.0f else 8.2f
+                textPaint.textSize = if (countPk > 7) 7.0f else 8.4f
                 textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 val velTxt = String.format(Locale.US, "%.2f m/s", pk.peakVel)
-                canvas.drawText(velTxt, rx + 4f, stripBottom - 4.5f, textPaint)
+                canvas.drawText(velTxt, rx + 7f, stripBottom - 4.5f, textPaint)
             }
         }
 
@@ -1248,7 +992,7 @@ object BiomechanicalPdfReportGenerator {
             canvas.restore()
         }
 
-        val totalPages = if (isMultiRepOrComplex) 2 else 1
+        val totalPages = 2
         textPaint.color = labelTextColor
         textPaint.textSize = 7.5f
         textPaint.typeface = Typeface.DEFAULT
@@ -1264,8 +1008,8 @@ object BiomechanicalPdfReportGenerator {
 
         pdfDocument.finishPage(page)
 
-        // 9. Página 2 (cuando es Complex o Serie Multi-Rep): Valores separados por cada movimiento
-        if (isMultiRepOrComplex) {
+        // 9. Página 2: Desglose de Serie/Complex (si aplica) + Interpretación Biomecánica & Recomendaciones al final
+        run {
             val page2Info = PdfDocument.PageInfo.Builder(595, 842, 2).create()
             val page2 = pdfDocument.startPage(page2Info)
             val c2 = page2.canvas
@@ -1274,147 +1018,413 @@ object BiomechanicalPdfReportGenerator {
             // Encabezado Página 2
             paint.color = if (isDarkTheme) Color.parseColor("#111827") else Color.parseColor("#0F172A")
             paint.style = Paint.Style.FILL
-            val h2Rect = RectF(20f, 20f, 575f, 76f)
+            val h2Rect = RectF(20f, 20f, 575f, 78f)
             c2.drawRoundRect(h2Rect, 8f, 8f, paint)
 
             textPaint.color = Color.parseColor("#00FFCC")
-            textPaint.textSize = 13f
+            textPaint.textSize = 12.5f
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            c2.drawText("⚡ DESGLOSE POR MOVIMIENTO • SERIE / COMPLEX", 36f, 44f, textPaint)
+            val p2HeaderTitle = if (isMultiRepOrComplex) {
+                "⚡ DESGLOSE POR MOVIMIENTO & INTERPRETACIÓN BIOMECÁNICA"
+            } else {
+                "⚡ INTERPRETACIÓN BIOMECÁNICA & RECOMENDACIONES TÉCNICAS"
+            }
+            c2.drawText(p2HeaderTitle, 36f, 44f, textPaint)
 
             textPaint.color = Color.WHITE
             textPaint.textSize = 9f
             textPaint.typeface = Typeface.DEFAULT
-            c2.drawText("Atleta: $athleteName  •  Carga: ${loadKg.toInt()} kg  •  ${finalReps.size} movimientos registrados", 36f, 63f, textPaint)
+            val p2Subtitle = if (isMultiRepOrComplex) {
+                "Atleta: $athleteName  •  Carga: ${loadKg.toInt()} kg  •  ${finalReps.size} movimientos registrados"
+            } else {
+                "Atleta: $athleteName  •  Ejercicio: $exerciseName  •  Carga: ${loadKg.toInt()} kg"
+            }
+            c2.drawText(p2Subtitle, 36f, 64f, textPaint)
 
-            val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
-            val safeBodyWeight = athleteWeightKg.coerceAtLeast(30.0)
-            val movementAdvices = buildComplexMovementAdvices(
-                trackingPoints = trackingPoints,
-                peakVelocity = peakVelocity,
-                repsList = finalReps,
-                exerciseSequenceNames = exerciseSequenceNames
-            )
-            var cardY = 88f
-            val cardH = 114f
-            val cardGap = 6f
+            var p2CursorY = 92f
 
-            finalReps.take(6).forEachIndexed { idx, r ->
-                val rawPhaseName = exerciseSequenceNames.getOrNull(idx)
-                val moveTitle = when {
-                    !rawPhaseName.isNullOrBlank() -> "${idx + 1}. $rawPhaseName"
-                    exerciseName.contains("+") || exerciseName.contains("Complex", ignoreCase = true) -> "${idx + 1}. Fase ${idx + 1}"
-                    else -> "${idx + 1}. Repetición ${idx + 1}"
-                }
+            if (isMultiRepOrComplex) {
+                // 9A. Tarjeta de Progresión y Retención de Velocidad (altura holgada para que NADA salga del borde)
+                val multiRepTop = p2CursorY
+                val multiRepHeight = 78f
+                val multiRepRect = RectF(20f, multiRepTop, 575f, multiRepTop + multiRepHeight)
 
-                val cRect = RectF(20f, cardY, 575f, cardY + cardH)
-                paint.color = cardBgColor
+                paint.color = Color.parseColor("#0F172A")
                 paint.style = Paint.Style.FILL
-                c2.drawRoundRect(cRect, 8f, 8f, paint)
+                c2.drawRoundRect(multiRepRect, 8f, 8f, paint)
 
-                val isBest = r.peakVelocity == bestPeak
-                paint.color = if (isBest) accentHighlightColor else borderColor
+                paint.color = Color.parseColor("#00FFCC")
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = if (isBest) 1.4f else 1f
-                c2.drawRoundRect(cRect, 8f, 8f, paint)
+                paint.strokeWidth = 1f
+                c2.drawRoundRect(multiRepRect, 8f, 8f, paint)
                 paint.style = Paint.Style.FILL
 
-                // Título del movimiento y badge de retención
-                textPaint.color = if (isBest) accentHighlightColor else primaryTextColor
-                textPaint.textSize = 11f
+                textPaint.color = Color.parseColor("#00FFCC")
+                textPaint.textSize = 8.8f
                 textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                c2.drawText(moveTitle, 34f, cardY + 21f, textPaint)
+                c2.drawText("📊 DESGLOSE DE SERIE / COMPLEX • PROGRESIÓN Y RETENCIÓN DE VELOCIDAD", 34f, multiRepTop + 17f, textPaint)
 
-                val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
-                val badgeTxt = if (isBest) "★ PICO MÁXIMO" else String.format(Locale.US, "Pérdida: -%.1f%%", dropPct)
-                textPaint.color = if (isBest) {
-                    Color.parseColor("#10B981")
-                } else if (dropPct <= 10.0) {
-                    Color.parseColor("#38BDF8")
-                } else if (dropPct <= 20.0) {
-                    Color.parseColor("#F59E0B")
-                } else {
-                    Color.parseColor("#EF4444")
+                val lossColor = when {
+                    maxVelocityLoss <= 10.0 -> Color.parseColor("#10B981")
+                    maxVelocityLoss <= 20.0 -> Color.parseColor("#F59E0B")
+                    else -> Color.parseColor("#EF4444")
                 }
-                textPaint.textSize = 9.5f
-                val bW = textPaint.measureText(badgeTxt)
-                c2.drawText(badgeTxt, 561f - bW, cardY + 21f, textPaint)
+                textPaint.color = lossColor
+                textPaint.textSize = 8.5f
+                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                val lossBadgeText = "Pérdida Total: -${String.format(Locale.US, "%.1f", maxVelocityLoss)}%"
+                val lbW = textPaint.measureText(lossBadgeText)
+                c2.drawText(lossBadgeText, 561f - lbW, multiRepTop + 17f, textPaint)
 
-                paint.color = rowBorderColor
-                c2.drawLine(34f, cardY + 28f, 561f, cardY + 28f, paint)
+                val repsCount = finalReps.size.coerceAtMost(6)
+                val totalAvailableW = 527f
+                val gap = 6f
+                val repW = (totalAvailableW - (repsCount - 1) * gap) / repsCount
+                val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
 
-                // Cálculo biomecánico individual del movimiento
-                val estVmp = (r.meanVelocity * 1.05).coerceAtMost(r.peakVelocity)
-                val estAccel = (r.peakVelocity / 0.55).coerceIn(0.5, 6.0) * 1.5
-                val estForceN = loadKg * (9.81 + estAccel)
-                val estPowerW = estForceN * r.peakVelocity
-                val estRelPower = estPowerW / safeBodyWeight
-                val romCm = (r.romMeters * 100.0).toInt().coerceAtLeast(15)
+                for (idx in 0 until repsCount) {
+                    val r = finalReps[idx]
+                    val rx = 34f + idx * (repW + gap)
+                    val ry = multiRepTop + 26f
+                    val rBox = RectF(rx, ry, rx + repW, ry + 42f)
 
-                val matchedModel = if (!rawPhaseName.isNullOrBlank()) {
-                    com.speedtracker.core.math.VBTExerciseModel.values().find {
-                        it.shortName.equals(rawPhaseName.trim(), ignoreCase = true) ||
-                            it.displayName.contains(rawPhaseName.trim(), ignoreCase = true)
+                    paint.color = Color.parseColor("#1E293B")
+                    c2.drawRoundRect(rBox, 5f, 5f, paint)
+
+                    val isBest = (r.peakVelocity == bestPeak)
+                    val borderC = if (isBest) Color.parseColor("#10B981") else Color.parseColor("#334155")
+                    paint.color = borderC
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = if (isBest) 1f else 0.7f
+                    c2.drawRoundRect(rBox, 5f, 5f, paint)
+                    paint.style = Paint.Style.FILL
+
+                    textPaint.color = if (isBest) Color.parseColor("#34D399") else Color.parseColor("#94A3B8")
+                    textPaint.textSize = 7.4f
+                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    val rawPhaseName = exerciseSequenceNames.getOrNull(idx)
+                    val rLabel = if (!rawPhaseName.isNullOrBlank()) {
+                        val candidate = "${idx + 1}. $rawPhaseName"
+                        var cut = candidate
+                        while (cut.length > 6 && textPaint.measureText(cut) > repW - 14f) {
+                            cut = cut.dropLast(1)
+                        }
+                        if (cut.length < candidate.length) "$cut." else candidate
+                    } else if (exerciseName.contains("+") || exerciseName.contains("Complex", ignoreCase = true)) {
+                        "Fase ${idx + 1}"
+                    } else {
+                        "Rep ${idx + 1}"
                     }
-                } else null
-                val estMove1RM = matchedModel?.estimateOneRM(loadKg, r.peakVelocity, r.meanVelocity)
-                    ?: (loadKg / ((140.0 - 28.5 * r.peakVelocity).coerceIn(35.0, 98.0) / 100.0)).coerceAtLeast(loadKg)
+                    c2.drawText(rLabel, rx + 8f, ry + 13f, textPaint)
 
-                val colsX = listOf(34f, 214f, 394f)
-                val topRowLabels = listOf(
-                    "VELOCIDAD PICO (VP)" to String.format(Locale.US, "%.2f m/s", r.peakVelocity),
-                    "VELOCIDAD MEDIA (MV)" to String.format(Locale.US, "%.2f m/s", r.meanVelocity),
-                    "VEL. PROPULSIVA (VMP)" to String.format(Locale.US, "%.2f m/s", estVmp)
-                )
-                val botRowLabels = listOf(
-                    "POTENCIA MECÁNICA" to "${estPowerW.toInt()} W (${String.format(Locale.US, "%.1f", estRelPower)} W/kg)",
-                    "DESPLAZAMIENTO (ROM)" to "$romCm cm",
-                    "1RM EST. / CARGA" to "${estMove1RM.toInt()} kg (${loadKg.toInt()} kg)"
-                )
-
-                topRowLabels.forEachIndexed { cIdx, (lbl, valStr) ->
-                    val x = colsX[cIdx]
-                    textPaint.color = labelTextColor
-                    textPaint.textSize = 7.5f
-                    textPaint.typeface = Typeface.DEFAULT
-                    c2.drawText(lbl, x, cardY + 44f, textPaint)
-
-                    textPaint.color = if (cIdx == 0) accentHighlightColor else primaryTextColor
-                    textPaint.textSize = 10.5f
+                    textPaint.color = Color.WHITE
+                    textPaint.textSize = 8.4f
                     textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    c2.drawText(valStr, x, cardY + 58f, textPaint)
-                }
+                    c2.drawText(String.format(Locale.US, "VP %.2f | MV %.2f", r.peakVelocity, r.meanVelocity), rx + 8f, ry + 25.5f, textPaint)
 
-                botRowLabels.forEachIndexed { cIdx, (lbl, valStr) ->
-                    val x = colsX[cIdx]
-                    textPaint.color = labelTextColor
-                    textPaint.textSize = 7.5f
-                    textPaint.typeface = Typeface.DEFAULT
-                    c2.drawText(lbl, x, cardY + 77f, textPaint)
-
-                    textPaint.color = primaryTextColor
-                    textPaint.textSize = 10f
-                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    c2.drawText(valStr, x, cardY + 91f, textPaint)
-                }
-
-                // Sugerencia individual para corregir este movimiento por separado
-                val moveAdvice = movementAdvices.getOrNull(idx)?.recommendation
-                if (!moveAdvice.isNullOrBlank()) {
-                    textPaint.color = accentHighlightColor
                     textPaint.textSize = 7.2f
-                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    var trimmedAdvice = "💡 $moveAdvice"
-                    while (trimmedAdvice.length > 15 && textPaint.measureText(trimmedAdvice) > 525f) {
-                        trimmedAdvice = trimmedAdvice.dropLast(1)
+                    if (isBest) {
+                        textPaint.color = Color.parseColor("#10B981")
+                        c2.drawText("★ PICO MÁX", rx + 8f, ry + 36.5f, textPaint)
+                    } else {
+                        val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
+                        textPaint.color = if (dropPct <= 10.0) Color.parseColor("#38BDF8") else if (dropPct <= 20.0) Color.parseColor("#F59E0B") else Color.parseColor("#EF4444")
+                        c2.drawText(String.format(Locale.US, "-%.1f%%", dropPct), rx + 8f, ry + 36.5f, textPaint)
                     }
-                    if (trimmedAdvice.length < ("💡 $moveAdvice").length) {
-                        trimmedAdvice = trimmedAdvice.dropLast(1) + "…"
-                    }
-                    c2.drawText(trimmedAdvice, 34f, cardY + 106f, textPaint)
                 }
 
-                cardY += cardH + cardGap
+                p2CursorY = multiRepTop + multiRepHeight + 12f
+
+                // 9B. Tarjetas individuales por movimiento (dimensionadas para dejar siempre espacio amplio a la Interpretación al final)
+                val safeBodyWeight = athleteWeightKg.coerceAtLeast(30.0)
+                val movementAdvices = buildComplexMovementAdvices(
+                    trackingPoints = trackingPoints,
+                    peakVelocity = peakVelocity,
+                    repsList = finalReps,
+                    exerciseSequenceNames = exerciseSequenceNames
+                )
+                val shownMoves = finalReps.take(4)
+                val reservedInterpH = 235f
+                val cardGap = 8f
+                val availableMovesH = (804f - reservedInterpH - p2CursorY).coerceAtLeast(180f)
+                val cardH = ((availableMovesH - (shownMoves.size - 1) * cardGap) / shownMoves.size.coerceAtLeast(1))
+                    .coerceIn(96f, 118f)
+
+                shownMoves.forEachIndexed { idx, r ->
+                    val rawPhaseName = exerciseSequenceNames.getOrNull(idx)
+                    val moveTitle = when {
+                        !rawPhaseName.isNullOrBlank() -> "${idx + 1}. $rawPhaseName"
+                        exerciseName.contains("+") || exerciseName.contains("Complex", ignoreCase = true) -> "${idx + 1}. Fase ${idx + 1}"
+                        else -> "${idx + 1}. Repetición ${idx + 1}"
+                    }
+
+                    val cRect = RectF(20f, p2CursorY, 575f, p2CursorY + cardH)
+                    paint.color = cardBgColor
+                    paint.style = Paint.Style.FILL
+                    c2.drawRoundRect(cRect, 8f, 8f, paint)
+
+                    val isBest = r.peakVelocity == bestPeak
+                    paint.color = if (isBest) accentHighlightColor else borderColor
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = if (isBest) 1.4f else 1f
+                    c2.drawRoundRect(cRect, 8f, 8f, paint)
+                    paint.style = Paint.Style.FILL
+
+                    textPaint.color = if (isBest) accentHighlightColor else primaryTextColor
+                    textPaint.textSize = 11f
+                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    c2.drawText(moveTitle, 36f, p2CursorY + 21f, textPaint)
+
+                    val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
+                    val badgeTxt = if (isBest) "★ PICO MÁXIMO" else String.format(Locale.US, "Pérdida: -%.1f%%", dropPct)
+                    textPaint.color = if (isBest) {
+                        Color.parseColor("#10B981")
+                    } else if (dropPct <= 10.0) {
+                        Color.parseColor("#38BDF8")
+                    } else if (dropPct <= 20.0) {
+                        Color.parseColor("#F59E0B")
+                    } else {
+                        Color.parseColor("#EF4444")
+                    }
+                    textPaint.textSize = 9.5f
+                    val bW = textPaint.measureText(badgeTxt)
+                    c2.drawText(badgeTxt, 559f - bW, p2CursorY + 21f, textPaint)
+
+                    paint.color = rowBorderColor
+                    c2.drawLine(36f, p2CursorY + 28f, 559f, p2CursorY + 28f, paint)
+
+                    val estVmp = (r.meanVelocity * 1.05).coerceAtMost(r.peakVelocity)
+                    val estAccel = (r.peakVelocity / 0.55).coerceIn(0.5, 6.0) * 1.5
+                    val estForceN = loadKg * (9.81 + estAccel)
+                    val estPowerW = estForceN * r.peakVelocity
+                    val estRelPower = estPowerW / safeBodyWeight
+                    val romCm = (r.romMeters * 100.0).toInt().coerceAtLeast(15)
+
+                    val matchedModel = if (!rawPhaseName.isNullOrBlank()) {
+                        com.speedtracker.core.math.VBTExerciseModel.values().find {
+                            it.shortName.equals(rawPhaseName.trim(), ignoreCase = true) ||
+                                it.displayName.contains(rawPhaseName.trim(), ignoreCase = true)
+                        }
+                    } else null
+                    val estMove1RM = matchedModel?.estimateOneRM(loadKg, r.peakVelocity, r.meanVelocity)
+                        ?: (loadKg / ((140.0 - 28.5 * r.peakVelocity).coerceIn(35.0, 98.0) / 100.0)).coerceAtLeast(loadKg)
+
+                    val colsX = listOf(36f, 214f, 394f)
+                    val topRowLabels = listOf(
+                        "VELOCIDAD PICO (VP)" to String.format(Locale.US, "%.2f m/s", r.peakVelocity),
+                        "VELOCIDAD MEDIA (MV)" to String.format(Locale.US, "%.2f m/s", r.meanVelocity),
+                        "VEL. PROPULSIVA (VMP)" to String.format(Locale.US, "%.2f m/s", estVmp)
+                    )
+                    val botRowLabels = listOf(
+                        "POTENCIA MECÁNICA" to "${estPowerW.toInt()} W (${String.format(Locale.US, "%.1f", estRelPower)} W/kg)",
+                        "DESPLAZAMIENTO (ROM)" to "$romCm cm",
+                        "1RM EST. / CARGA" to "${estMove1RM.toInt()} kg (${loadKg.toInt()} kg)"
+                    )
+
+                    val row1LblY = p2CursorY + 42f
+                    val row1ValY = p2CursorY + 55f
+                    val row2LblY = p2CursorY + 71f
+                    val row2ValY = p2CursorY + 84f
+
+                    topRowLabels.forEachIndexed { cIdx, (lbl, valStr) ->
+                        val x = colsX[cIdx]
+                        textPaint.color = labelTextColor
+                        textPaint.textSize = 7.5f
+                        textPaint.typeface = Typeface.DEFAULT
+                        c2.drawText(lbl, x, row1LblY, textPaint)
+
+                        textPaint.color = if (cIdx == 0) accentHighlightColor else primaryTextColor
+                        textPaint.textSize = 10.2f
+                        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        c2.drawText(valStr, x, row1ValY, textPaint)
+                    }
+
+                    botRowLabels.forEachIndexed { cIdx, (lbl, valStr) ->
+                        val x = colsX[cIdx]
+                        textPaint.color = labelTextColor
+                        textPaint.textSize = 7.5f
+                        textPaint.typeface = Typeface.DEFAULT
+                        c2.drawText(lbl, x, row2LblY, textPaint)
+
+                        textPaint.color = primaryTextColor
+                        textPaint.textSize = 9.8f
+                        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        c2.drawText(valStr, x, row2ValY, textPaint)
+                    }
+
+                    val moveAdvice = movementAdvices.getOrNull(idx)?.recommendation
+                    if (!moveAdvice.isNullOrBlank()) {
+                        textPaint.color = accentHighlightColor
+                        textPaint.textSize = 7.2f
+                        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        var trimmedAdvice = "💡 $moveAdvice"
+                        while (trimmedAdvice.length > 15 && textPaint.measureText(trimmedAdvice) > 520f) {
+                            trimmedAdvice = trimmedAdvice.dropLast(1)
+                        }
+                        if (trimmedAdvice.length < ("💡 $moveAdvice").length) {
+                            trimmedAdvice = trimmedAdvice.dropLast(1) + "…"
+                        }
+                        c2.drawText(trimmedAdvice, 36f, p2CursorY + cardH - 10f, textPaint)
+                    }
+
+                    p2CursorY += cardH + cardGap
+                }
+
+                p2CursorY += 4f
+            }
+
+            // 9C. Tarjeta de Interpretación Biomecánica & Recomendaciones Técnicas SIEMPRE AL FINAL DEL INFORME
+            val interpTop = p2CursorY
+            val interpBottomLimit = 804f
+            val interpRect = RectF(20f, interpTop, 575f, interpBottomLimit)
+            paint.color = Color.parseColor("#0F172A")
+            paint.style = Paint.Style.FILL
+            c2.drawRoundRect(interpRect, 8f, 8f, paint)
+            paint.color = Color.parseColor("#1E293B")
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1f
+            c2.drawRoundRect(interpRect, 8f, 8f, paint)
+            paint.style = Paint.Style.FILL
+
+            textPaint.color = Color.parseColor("#00FFCC")
+            textPaint.textSize = 10.0f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            c2.drawText("⚡ INTERPRETACIÓN BIOMECÁNICA & RECOMENDACIONES TÉCNICAS", 36f, interpTop + 20f, textPaint)
+
+            paint.color = Color.parseColor("#334155")
+            c2.drawLine(36f, interpTop + 27f, 559f, interpTop + 27f, paint)
+
+            val eval = evaluateLift(
+                peakVelocity = peakVelocity,
+                loadKg = loadKg,
+                pctOneRM = pctOneRM,
+                horizontalDeviationCm = horizontalDeviationCm,
+                relativeWattsPerKg = relativeWattsPerKg,
+                peakForceN = peakForceN,
+                workJoules = workJoules,
+                timeToPeakMs = timeToPeakMs,
+                rfdNPerSec = rfdNPerSec,
+                multiReps = finalReps,
+                exerciseName = exerciseName
+            )
+
+            val marginX = 36f
+            val contentW = 523f
+            var curY = interpTop + 42f
+
+            // Barra Visual de Reserva de Velocidad
+            val measuredMetric = if (usesPeakMetric) peakVelocity else (vmpVelocity ?: meanVelocity)
+            val speedReserve = (measuredMetric - effectiveMvt).coerceAtLeast(0.0)
+            val gaugeRect = RectF(marginX, curY - 7f, 559f, curY + 13f)
+            paint.color = Color.parseColor("#1E293B")
+            c2.drawRoundRect(gaugeRect, 5f, 5f, paint)
+
+            val fillFrac = ((measuredMetric / (effectiveMvt * 1.6).coerceAtLeast(0.45)).toFloat()).coerceIn(0.12f, 1f)
+            val fillRect = RectF(marginX, curY - 7f, marginX + contentW * fillFrac, curY + 13f)
+            paint.color = if (speedReserve >= (if (usesPeakMetric) 0.25 else 0.15)) Color.parseColor("#2600FFCC") else Color.parseColor("#26F59E0B")
+            c2.drawRoundRect(fillRect, 5f, 5f, paint)
+
+            paint.color = Color.parseColor("#334155")
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 0.8f
+            c2.drawRoundRect(gaugeRect, 5f, 5f, paint)
+            paint.style = Paint.Style.FILL
+
+            textPaint.color = Color.parseColor("#00FFCC")
+            textPaint.textSize = 7.8f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            val mvtBarText = if (usesPeakMetric) {
+                String.format(
+                    Locale.US,
+                    "⚡ PERFIL VP (DLP): Vel. Pico %.2f m/s  |  Umbral 1RM (VP): %.2f m/s  |  Reserva: +%.2f m/s",
+                    measuredMetric,
+                    effectiveMvt,
+                    speedReserve
+                )
+            } else {
+                String.format(
+                    Locale.US,
+                    "⚡ PERFIL VMP (HILL): VMP %.2f m/s  |  Umbral 1RM (VMP): %.2f m/s  |  Reserva: +%.2f m/s",
+                    measuredMetric,
+                    effectiveMvt,
+                    speedReserve
+                )
+            }
+            c2.drawText(mvtBarText, marginX + 10f, curY + 6f, textPaint)
+            curY += 28f
+
+            // Bloque 1: Zona de Velocidad y Potencia
+            textPaint.color = Color.parseColor("#00E5FF")
+            textPaint.textSize = 8.6f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            c2.drawText("• ZONA CINEMÁTICA: ${eval.velocityZoneTag}", marginX, curY, textPaint)
+            curY += 12f
+
+            textPaint.color = Color.parseColor("#E2E8F0")
+            textPaint.textSize = 8.0f
+            textPaint.typeface = Typeface.DEFAULT
+            curY = drawWrappedParagraph(c2, eval.velocityZoneDetail, marginX + 10f, curY, contentW - 14f, 11f, textPaint)
+
+            textPaint.color = Color.parseColor("#94A3B8")
+            textPaint.textSize = 7.5f
+            val potLine = "Potencia relativa: ${String.format(Locale.US, "%.1f", relativeWattsPerKg)} W/kg  |  Fuerza pico: ${peakForceN.toInt()} N  |  Trabajo: ${workJoules.toInt()} J"
+            c2.drawText(potLine, marginX + 10f, curY + 2f, textPaint)
+            curY += 16f
+
+            // Bloque 2: Dinámica de Serie & Fatiga o Control Técnico
+            val block2Title = if (isMultiRepOrComplex) "• DINÁMICA DE SERIE & FATIGA: ${eval.fatigueTag ?: "PERFIL DE PÉRDIDA DE VELOCIDAD"}" else "• CONTROL TÉCNICO: ${eval.driftTag}"
+            textPaint.color = Color.parseColor("#FFD600")
+            textPaint.textSize = 8.6f
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            c2.drawText(block2Title, marginX, curY, textPaint)
+            curY += 12f
+
+            textPaint.color = Color.parseColor("#E2E8F0")
+            textPaint.textSize = 8.0f
+            textPaint.typeface = Typeface.DEFAULT
+            val block2Detail = if (isMultiRepOrComplex && eval.fatigueDetail != null) eval.fatigueDetail else eval.driftDetail
+            curY = drawWrappedParagraph(c2, block2Detail, marginX + 10f, curY, contentW - 14f, 11f, textPaint)
+
+            textPaint.color = Color.parseColor("#94A3B8")
+            textPaint.textSize = 7.5f
+            val block2Sub = if (isMultiRepOrComplex) {
+                "Control de barra: ${eval.driftTag}  |  Desvío: ${if (horizontalDeviationCm != null) "${String.format(Locale.US, "%.1f", horizontalDeviationCm)} cm" else "-- cm"}"
+            } else {
+                eval.rfdDetail
+            }
+            c2.drawText(block2Sub, marginX + 10f, curY + 2f, textPaint)
+            curY += 16f
+
+            // Bloque 3: Caja de Prescripción de Carga Práctica para la Próxima Serie
+            val recBoxTop = curY
+            if (interpBottomLimit - recBoxTop >= 34f) {
+                textPaint.color = Color.parseColor("#F8FAFC")
+                textPaint.textSize = 7.8f
+                textPaint.typeface = Typeface.DEFAULT
+                val estimatedRecLines = estimateWrappedLines(eval.loadRecommendation, contentW - 24f, textPaint)
+                val recBoxHeight = (22f + estimatedRecLines * 11f + 10f)
+                    .coerceAtLeast(38f)
+                    .coerceAtMost((interpBottomLimit - recBoxTop - 10f).coerceAtLeast(34f))
+
+                val recBox = RectF(marginX, recBoxTop, 559f, recBoxTop + recBoxHeight)
+                paint.color = Color.parseColor("#1E293B")
+                paint.style = Paint.Style.FILL
+                c2.drawRoundRect(recBox, 6f, 6f, paint)
+                paint.color = Color.parseColor("#00FFCC")
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 0.9f
+                c2.drawRoundRect(recBox, 6f, 6f, paint)
+                paint.style = Paint.Style.FILL
+
+                textPaint.color = Color.parseColor("#00FFCC")
+                textPaint.textSize = 8.2f
+                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                c2.drawText("🎯 PRESCRIPCIÓN PARA LA SIGUIENTE SERIE:", marginX + 12f, recBoxTop + 14f, textPaint)
+
+                textPaint.color = Color.parseColor("#F8FAFC")
+                textPaint.textSize = 7.8f
+                textPaint.typeface = Typeface.DEFAULT
+                drawWrappedParagraph(c2, eval.loadRecommendation, marginX + 12f, recBoxTop + 26f, contentW - 24f, 10.8f, textPaint)
             }
 
             if (!isPro) {
@@ -1435,12 +1445,12 @@ object BiomechanicalPdfReportGenerator {
             textPaint.textSize = 7.5f
             textPaint.typeface = Typeface.DEFAULT
             val footerP2 = if (isPro) {
-                "VBTLab • Comparativa por movimiento del Complex (útil para comparar entre series)"
+                "VBTLab • Velocidad y Técnica • Interpretación Biomecánica & Recomendaciones"
             } else {
-                "Generado con VBTLab (Versión Gratis) • Comparativa por movimiento del Complex"
+                "Generado con VBTLab (Versión Gratis) • Interpretación Biomecánica"
             }
             c2.drawText(footerP2, 24f, 826f, textPaint)
-            val p2Str = "Pág 2 de 2"
+            val p2Str = "Pág 2 de $totalPages"
             val p2W = textPaint.measureText(p2Str)
             c2.drawText(p2Str, 571f - p2W, 826f, textPaint)
 
