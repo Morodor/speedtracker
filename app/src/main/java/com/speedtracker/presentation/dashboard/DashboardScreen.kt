@@ -75,13 +75,14 @@ import java.util.*
 @Composable
 fun DashboardScreen(
     userRepository: UserRepository,
+    refreshKey: Int = 0,
     onNavigateToCamera: () -> Unit = {},
     onNavigateToQuickCamera: () -> Unit,
     onNavigateToVideoAnalysis: (String) -> Unit
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var sessions by remember { mutableStateOf(userRepository.getSessions().sortedByDescending { it.timestamp }) }
+    var sessions by remember(refreshKey) { mutableStateOf(userRepository.getSessions().sortedByDescending { it.timestamp }) }
     val usersMap = remember(sessions) { userRepository.getUsers().associateBy { it.id } }
 
     var showTutorialModal by remember { mutableStateOf(false) }

@@ -156,7 +156,7 @@ fun SpeedTrackerApp() {
                                 val navItemColors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = VBTLabColors.AccentMint,
                                     selectedTextColor = VBTLabColors.AccentMint,
-                                    indicatorColor = VBTLabColors.AccentMint.copy(alpha = 0.16f),
+                                    indicatorColor = Color(0xFF123A35),
                                     unselectedIconColor = VBTLabColors.TextMuted,
                                     unselectedTextColor = VBTLabColors.TextMuted
                                 )
@@ -205,37 +205,49 @@ fun SpeedTrackerApp() {
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-                        when (currentTab) {
-                            "dashboard" -> {
-                                DashboardScreen(
-                                    userRepository = userRepository,
-                                    onNavigateToCamera = {
-                                        if (userRepository.hasSeenTutorial()) {
-                                            activeOverlay = "camera"
-                                        } else {
-                                            activeOverlay = "camera_tutorial"
+                        // Pestañas persistentes: cada una se compone solo la primera vez y luego se conserva en memoria,
+                        // por lo que el cambio entre pestañas es instantáneo (sin recomponer ni decodificar imágenes).
+                        val visitedTabs = remember { mutableStateListOf("dashboard") }
+                        var tabRefreshTick by remember { mutableStateOf(0) }
+                        LaunchedEffect(currentTab) {
+                            if (currentTab !in visitedTabs) visitedTabs.add(currentTab)
+                            tabRefreshTick++
+                        }
+                        val tabsToCompose = if (currentTab in visitedTabs) visitedTabs.toList() else visitedTabs.toList() + currentTab
+
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            tabsToCompose.forEach { tabId ->
+                                val isActiveTab = tabId == currentTab
+                                key(tabId) {
+                                    Box(
+                                        modifier = if (isActiveTab) Modifier.fillMaxSize() else Modifier.size(0.dp)
+                                    ) {
+                                        when (tabId) {
+                                            "dashboard" -> DashboardScreen(
+                                                userRepository = userRepository,
+                                                refreshKey = tabRefreshTick,
+                                                onNavigateToCamera = {
+                                                    if (userRepository.hasSeenTutorial()) {
+                                                        activeOverlay = "camera"
+                                                    } else {
+                                                        activeOverlay = "camera_tutorial"
+                                                    }
+                                                },
+                                                onNavigateToQuickCamera = {
+                                                    activeOverlay = "quick_camera"
+                                                },
+                                                onNavigateToVideoAnalysis = { uri ->
+                                                    selectedVideoUri = uri
+                                                    activeOverlay = "video_analysis"
+                                                }
+                                            )
+                                            "exercises" -> ExercisesScreen()
+                                            "athletes" -> AthletesScreen(userRepository = userRepository, refreshKey = tabRefreshTick)
+                                            "history" -> HistoryScreen(userRepository = userRepository, refreshKey = tabRefreshTick)
+                                            "settings" -> SettingsScreen()
                                         }
-                                    },
-                                    onNavigateToQuickCamera = {
-                                        activeOverlay = "quick_camera"
-                                    },
-                                    onNavigateToVideoAnalysis = { uri ->
-                                        selectedVideoUri = uri
-                                        activeOverlay = "video_analysis"
                                     }
-                                )
-                            }
-                            "exercises" -> {
-                                ExercisesScreen()
-                            }
-                            "athletes" -> {
-                                AthletesScreen(userRepository = userRepository)
-                            }
-                            "history" -> {
-                                HistoryScreen(userRepository = userRepository)
-                            }
-                            "settings" -> {
-                                SettingsScreen()
+                                }
                             }
                         }
                     }

@@ -44,10 +44,11 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
-    userRepository: UserRepository
+    userRepository: UserRepository,
+    refreshKey: Int = 0
 ) {
     val context = LocalContext.current
-    var sessions by remember { mutableStateOf(userRepository.getSessions().sortedByDescending { it.timestamp }) }
+    var sessions by remember(refreshKey) { mutableStateOf(userRepository.getSessions().sortedByDescending { it.timestamp }) }
     val allUsers = remember(sessions) { userRepository.getUsers() }
     val usersMap = remember(allUsers) { allUsers.associateBy { it.id } }
 

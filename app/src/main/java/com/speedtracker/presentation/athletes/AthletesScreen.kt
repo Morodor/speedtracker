@@ -55,12 +55,13 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AthletesScreen(
-    userRepository: UserRepository
+    userRepository: UserRepository,
+    refreshKey: Int = 0
 ) {
     val context = LocalContext.current
-    var users by remember { mutableStateOf(userRepository.getUsers()) }
+    var users by remember(refreshKey) { mutableStateOf(userRepository.getUsers()) }
     var activeAthleteId by remember { mutableStateOf(userRepository.getActiveUser()?.id ?: users.firstOrNull()?.id) }
-    var allSessions by remember { mutableStateOf(userRepository.getSessions().sortedByDescending { it.timestamp }) }
+    var allSessions by remember(refreshKey) { mutableStateOf(userRepository.getSessions().sortedByDescending { it.timestamp }) }
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var userToEdit by remember { mutableStateOf<User?>(null) }
