@@ -3411,17 +3411,57 @@ fun VideoAnalysisScreen(
 
                 val currentLoadKg = barbellLoadKg.toDoubleOrNull() ?: 70.0
                 val peakVelocity = finalResult ?: 0.0
-                val meanVelocity = VBTAnalyzer.currentMeanVelocity.takeIf { it > 0.0 } ?: (peakVelocity * 0.72)
 
-                // Aceleración media concéntrica estimada (m/s²)
-                val concentricPoints = trackingPointsResult.filter { it.isConcentric || it.velocityMps > 0.15 }
-                val concDurSec = if (concentricPoints.size > 2) {
-                    (concentricPoints.last().timestampMs - concentricPoints.first().timestampMs).coerceAtLeast(100L) / 1000.0
-                } else {
-                    0.60
+                // Aislar el episodio concéntrico contiguo de la MEJOR repetición (alrededor de peakPoint),
+                // evitando sumar pausas intermedias en series multi-rep o complex (que antes inflaban la duración a 4000 ms).
+                val peakIdx = trackingPointsResult.indices.maxByOrNull { trackingPointsResult[it].velocityMps } ?: 0
+                val peakPoint = trackingPointsResult.getOrNull(peakIdx)
+                val bestRepEpisode = remember(trackingPointsResult, peakIdx) {
+                    if (trackingPointsResult.isEmpty()) {
+                        emptyList()
+                    } else {
+                        var sIdx = peakIdx
+                        while (sIdx > 0 && (trackingPointsResult[sIdx - 1].isConcentric || trackingPointsResult[sIdx - 1].velocityMps > 0.18)) {
+                            sIdx--
+                        }
+                        var eIdx = peakIdx
+                        while (eIdx < trackingPointsResult.lastIndex && (trackingPointsResult[eIdx + 1].isConcentric || trackingPointsResult[eIdx + 1].velocityMps > 0.18)) {
+                            eIdx++
+                        }
+                        trackingPointsResult.subList(sIdx, eIdx + 1)
+                    }
                 }
-                val meanAccel = (peakVelocity / concDurSec).coerceIn(0.5, 6.0)
-                val peakAccel = meanAccel * 1.5
+
+                val bestRepFromAnalyzer = VBTAnalyzer.currentSetReps.maxByOrNull { it.peakVelocity }
+                val episodeMeanVel = bestRepEpisode
+                    .filter { it.velocityMps > 0.15 }
+                    .map { it.velocityMps }
+                    .average()
+                    .takeIf { !it.isNaN() && it > 0.05 }
+
+                val meanVelocity = bestRepFromAnalyzer?.meanVelocity?.takeIf { it > 0.05 }
+                    ?: episodeMeanVel
+                    ?: VBTAnalyzer.currentMeanVelocity.takeIf { it > 0.05 }
+                    ?: (peakVelocity * 0.65)
+
+                // 3. Tiempo real de la Fase Concéntrica (ms) y Tiempo a Vel. Pico (ms) de la mejor repetición
+                val concStartMs = bestRepEpisode.firstOrNull()?.timestampMs ?: 0L
+                val concEndMs = bestRepEpisode.lastOrNull()?.timestampMs ?: (concStartMs + 650L)
+                val concentricDurationMs = if (bestRepEpisode.size >= 3) {
+                    (concEndMs - concStartMs).coerceIn(180L, 2500L)
+                } else {
+                    650L
+                }
+                val timeToPeakMs = if (peakPoint != null && peakPoint.timestampMs >= concStartMs) {
+                    (peakPoint.timestampMs - concStartMs).coerceIn(80L, concentricDurationMs)
+                } else {
+                    (concentricDurationMs * 0.62).toLong().coerceAtLeast(80L)
+                }
+
+                // Aceleración real de la fase propulsiva de la mejor repetición (m/s²)
+                val timeToPeakSec = (timeToPeakMs / 1000.0).coerceIn(0.08, 2.0)
+                val meanAccel = (peakVelocity / timeToPeakSec).coerceIn(0.8, 9.0)
+                val peakAccel = (meanAccel * 1.45).coerceIn(1.2, 14.0)
 
                 // Fuerzas Dinámicas (Newtons) F = m * (g + a)
                 val meanForceN = currentLoadKg * (9.81 + meanAccel)
@@ -3433,32 +3473,37 @@ fun VideoAnalysisScreen(
                 val athleteWeight = activeUser?.bodyWeightKg ?: 70.0
                 val relativeWattsPerKg = peakPowerWatts / athleteWeight
 
-                // Trabajo Mecánico (Joules) W = F * d
-                val romMeters = VBTAnalyzer.currentSetReps.lastOrNull()?.romMeters ?: 0.60
+                // Trabajo Mecánico (Joules) W = F * d usando el ROM real de la mejor repetición
+                val episodeRomMeters = if (bestRepEpisode.size >= 2) {
+                    val minY = bestRepEpisode.minOf { it.y }
+                    val maxY = bestRepEpisode.maxOf { it.y }
+                    ((maxY - minY) * VBTAnalyzer.pxToMetersRatio).coerceIn(0.20, 2.20)
+                } else 0.70
+                val romMeters = bestRepFromAnalyzer?.romMeters?.takeIf { it > 0.15 } ?: episodeRomMeters
                 val workJoules = meanForceN * romMeters
 
-                // Estimación del 1RM con modelo biomecánico específico
+                // Estimación del 1RM con modelo biomecánico específico del ejercicio principal
                 val pctOneRM = selectedExerciseModel.calculatePercentOneRM(peakVelocity, meanVelocity)
                 val estimatedOneRM = selectedExerciseModel.estimateOneRM(currentLoadKg, peakVelocity, meanVelocity)
 
-                // 1. Velocidad Media Propulsiva (VMP - m/s): fase concéntrica con aceleración >= -9.81 m/s²
-                val vmpVelocity = remember(trackingPointsResult, peakVelocity, meanVelocity) {
-                    if (trackingPointsResult.size >= 2) {
-                        val rawV = trackingPointsResult.map { it.velocityMps }
+                // 1. Velocidad Media Propulsiva (VMP - m/s) calculada sobre la mejor repetición (a >= -9.81 m/s²)
+                val vmpVelocity = remember(bestRepEpisode, peakVelocity, meanVelocity) {
+                    if (bestRepEpisode.size >= 3) {
+                        val rawV = bestRepEpisode.map { it.velocityMps }
                         val smoothedV = zeroPhaseSmooth(rawV)
                         val propulsiveV = mutableListOf<Double>()
-                        for (idx in trackingPointsResult.indices) {
+                        for (idx in bestRepEpisode.indices) {
                             val a = if (idx > 0) {
-                                val dt = (trackingPointsResult[idx].timestampMs - trackingPointsResult[idx - 1].timestampMs) / 1000.0
+                                val dt = (bestRepEpisode[idx].timestampMs - bestRepEpisode[idx - 1].timestampMs) / 1000.0
                                 if (dt > 0.008) (smoothedV[idx] - smoothedV[idx - 1]) / dt else 0.0
                             } else 0.0
-                            val isConc = trackingPointsResult[idx].isConcentric || smoothedV[idx] > 0.15
+                            val isConc = bestRepEpisode[idx].isConcentric || smoothedV[idx] > 0.15
                             if (isConc && a >= -9.81) {
                                 propulsiveV.add(smoothedV[idx])
                             }
                         }
                         if (propulsiveV.isNotEmpty()) {
-                            propulsiveV.average().coerceAtLeast(meanVelocity)
+                            propulsiveV.average().coerceIn(meanVelocity, peakVelocity)
                         } else {
                             (meanVelocity * 1.05).coerceAtMost(peakVelocity)
                         }
@@ -3467,26 +3512,8 @@ fun VideoAnalysisScreen(
                     }
                 }
 
-                // 3. Tiempo de la Fase Concéntrica (ms): duración total del impulso concéntrico
-                val concStartMs = concentricPoints.firstOrNull()?.timestampMs ?: 0L
-                val concEndMs = concentricPoints.lastOrNull()?.timestampMs ?: (concStartMs + 600L)
-                val concentricDurationMs = if (concentricPoints.size > 2) {
-                    (concEndMs - concStartMs).coerceIn(120L, 4000L)
-                } else {
-                    600L
-                }
-
-                // 5. Tiempo hasta la Velocidad Pico (ms): instante relativo al inicio del tirón
-                val peakPoint = trackingPointsResult.maxByOrNull { it.velocityMps }
-                val timeToPeakMs = if (peakPoint != null && peakPoint.timestampMs >= concStartMs) {
-                    (peakPoint.timestampMs - concStartMs).coerceIn(40L, concentricDurationMs)
-                } else {
-                    (concentricDurationMs * 0.65).toLong().coerceAtLeast(50L)
-                }
-
                 // 4. Tasa de Desarrollo de Fuerza (RFD - N/s): explosividad neuromuscular ΔF / Δt
                 val deltaF = (peakForceN - (currentLoadKg * 9.81)).coerceAtLeast(currentLoadKg * 1.5)
-                val timeToPeakSec = (timeToPeakMs / 1000.0).coerceAtLeast(0.08)
                 val rfdNPerSec = (deltaF / timeToPeakSec).toInt()
 
                 val scrollState = rememberScrollState()

@@ -26,6 +26,56 @@ object BiomechanicalPdfReportGenerator {
         val recommendation: String
     )
 
+    /**
+     * Resuelve el modelo VBT exacto a partir del nombre del ejercicio, diferenciando explícitamente
+     * ejercicios de Sentadilla/Fuerza (Ley de Hill) de levantamientos olímpicos (DLP).
+     */
+    private fun resolveExerciseModel(rawName: String): com.speedtracker.core.math.VBTExerciseModel? {
+        val clean = rawName.trim()
+        if (clean.isBlank()) return null
+        val lower = clean.lowercase(Locale.US)
+        val models = com.speedtracker.core.math.VBTExerciseModel.values()
+
+        // 1. Coincidencia exacta por shortName o displayName
+        models.firstOrNull {
+            it.shortName.equals(clean, ignoreCase = true) ||
+                it.displayName.equals(clean, ignoreCase = true)
+        }?.let { return it }
+
+        // 2. Priorizar patrones de Sentadilla / Fuerza (VMP / Ley de Hill) para no confundir "Sentadilla de Arranque" con "Arranque"
+        if (lower.contains("sentadilla") || lower.contains("squat")) {
+            return when {
+                lower.contains("arranque") || lower.contains("overhead") ->
+                    com.speedtracker.core.math.VBTExerciseModel.OVERHEAD_SQUAT
+                lower.contains("frontal") || lower.contains("front") ->
+                    com.speedtracker.core.math.VBTExerciseModel.FRONT_SQUAT
+                else -> com.speedtracker.core.math.VBTExerciseModel.SQUAT
+            }
+        }
+        if (lower.contains("banca") || lower.contains("bench")) return com.speedtracker.core.math.VBTExerciseModel.BENCH_PRESS
+        if (lower.contains("peso muerto") || lower.contains("deadlift")) return com.speedtracker.core.math.VBTExerciseModel.DEADLIFT
+        if (lower.contains("militar") || lower.contains("press")) return com.speedtracker.core.math.VBTExerciseModel.OVERHEAD_PRESS
+
+        // 3. Coincidencia parcial segura
+        return models.firstOrNull {
+            it.displayName.contains(clean, ignoreCase = true) ||
+                clean.contains(it.shortName, ignoreCase = true)
+        }
+    }
+
+    private fun isHillExerciseName(rawName: String): Boolean {
+        val model = resolveExerciseModel(rawName)
+        if (model != null) {
+            return !model.usesPeakVelocity || model.family == com.speedtracker.core.math.VBTExerciseFamily.HILL_TRADITIONAL
+        }
+        val lower = rawName.lowercase(Locale.US)
+        return lower.contains("sentadilla") || lower.contains("squat") ||
+            lower.contains("banca") || lower.contains("bench") ||
+            lower.contains("peso muerto") || lower.contains("deadlift") ||
+            lower.contains("hip thrust") || lower.contains("militar") ||
+            lower.contains("sots")
+    }
+
     fun buildComplexMovementAdvices(
         trackingPoints: List<VideoFrameTrackingPoint>,
         peakVelocity: Double,
@@ -71,33 +121,51 @@ object BiomechanicalPdfReportGenerator {
 
         if (finalReps.size <= 1 && exerciseSequenceNames.size <= 1) return emptyList()
         val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
+        val hasDlp = exerciseSequenceNames.any { !isHillExerciseName(it) }
+        val hasHill = exerciseSequenceNames.any { isHillExerciseName(it) }
+        val isMixedComplex = hasDlp && hasHill
 
         return finalReps.mapIndexed { idx, r ->
             val rawName = exerciseSequenceNames.getOrNull(idx)?.takeIf { it.isNotBlank() }
                 ?: "Movimiento ${idx + 1}"
-            val matchedModel = com.speedtracker.core.math.VBTExerciseModel.values().find {
-                it.shortName.equals(rawName.trim(), ignoreCase = true) ||
-                    it.displayName.contains(rawName.trim(), ignoreCase = true)
-            }
-            val refMvt = matchedModel?.mvt ?: 0.65
+            val matchedModel = resolveExerciseModel(rawName)
+            val isHill = isHillExerciseName(rawName)
+            val refMvt = matchedModel?.mvt ?: if (isHill) 0.32 else 1.65
+            val estVmp = (r.meanVelocity * 1.05).coerceAtMost(r.peakVelocity)
             val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
 
-            val advice = when {
-                r.peakVelocity < refMvt * 1.15 ->
-                    "Velocidad cerca del umbral técnico (${String.format(Locale.US, "%.2f", refMvt)} m/s). Trabaja $rawName por separado con -5% de carga antes de unirlo al complex."
-                dropPct > 18.0 ->
-                    "Caída marcada (-${String.format(Locale.US, "%.0f", dropPct)}% vs pico). Entrena $rawName aislado con pausas de 2-3 min para sostener la potencia."
-                r.peakVelocity >= refMvt * 1.55 ->
-                    "Ejecución explosiva óptima en $rawName. Mantén la técnica o progresa +2.5 kg en tu siguiente bloque."
-                else ->
-                    "Ritmo estable en $rawName. Refuerza la aceleración final de forma aislada para transferir más velocidad al complex."
+            val advice = if (isHill) {
+                // Evaluación por Ley de Hill (VMP vs umbral 1RM propio del ejercicio de fuerza)
+                val mixedNote = if (isMixedComplex) {
+                    "La menor velocidad pico frente al levantamiento olímpico previo es esperada por la naturaleza controlada de fuerza (Ley de Hill), no indica fallo técnico ni fatiga excesiva. "
+                } else ""
+                when {
+                    estVmp >= refMvt * 2.2 ->
+                        "${mixedNote}VMP excelente (${String.format(Locale.US, "%.2f", estVmp)} m/s vs umbral ${String.format(Locale.US, "%.2f", refMvt)} m/s) en $rawName: gran reserva de fuerza. Mantén control excéntrico firme, profundidad completa y empuje vertical agresivo."
+                    estVmp >= refMvt * 1.45 ->
+                        "${mixedNote}VMP sólida (${String.format(Locale.US, "%.2f", estVmp)} m/s) en $rawName dentro de la zona óptima de fuerza-velocidad. Cuida la rigidez del core y la alineación del torso en el punto más bajo antes de acelerar hacia arriba."
+                    else ->
+                        "${mixedNote}VMP cercana al umbral de carga límite (${String.format(Locale.US, "%.2f", estVmp)} m/s vs ${String.format(Locale.US, "%.2f", refMvt)} m/s) en $rawName. Refuerza la estabilidad en la base y respeta 3 min de pausa antes de volver a encadenar."
+                }
+            } else {
+                // Evaluación por DLP (Velocidad Pico vs umbral olímpico propio)
+                when {
+                    r.peakVelocity < refMvt * 1.05 ->
+                        "Velocidad pico (${String.format(Locale.US, "%.2f", r.peakVelocity)} m/s) cercana al umbral técnico DLP (${String.format(Locale.US, "%.2f", refMvt)} m/s) en $rawName. Prioriza completar la triple extensión y reduce 5% la carga si pierdes altura de recepción."
+                    !isMixedComplex && dropPct > 18.0 ->
+                        "Caída marcada (-${String.format(Locale.US, "%.0f", dropPct)}% vs pico del mismo patrón) en $rawName. Acorta el complex o añade pausa de 2-3 min para sostener la explosividad y la entrada rápida bajo la barra."
+                    r.peakVelocity >= refMvt * 1.25 ->
+                        "Ejecución balística sobresaliente en $rawName (VP ${String.format(Locale.US, "%.2f", r.peakVelocity)} m/s, +${String.format(Locale.US, "%.2f", r.peakVelocity - refMvt)} m/s sobre umbral DLP). Excelente transferencia de potencia y altura de barra; consolida recepción firme."
+                    else ->
+                        "Velocidad pico funcional en $rawName (VP ${String.format(Locale.US, "%.2f", r.peakVelocity)} m/s sobre umbral ${String.format(Locale.US, "%.2f", refMvt)} m/s). Enfatiza mantener la barra pegada al cuerpo en el segundo tirón y acelerar hasta el cierre de cadera."
+                }
             }
 
             ComplexMovementAdvice(
                 movementName = rawName,
                 peakVelocity = r.peakVelocity,
                 meanVelocity = r.meanVelocity,
-                lossPercent = dropPct,
+                lossPercent = if (isMixedComplex && isHill) 0.0 else dropPct,
                 recommendation = advice
             )
         }
@@ -193,22 +261,28 @@ object BiomechanicalPdfReportGenerator {
         }
 
         val isMultiRepOrComplex = isComplex
+        val hasDlpPhase = exerciseSequenceNames.any { !isHillExerciseName(it) }
+        val hasHillPhase = exerciseSequenceNames.any { isHillExerciseName(it) }
+        val isMixedDlpHillComplex = isComplex && hasDlpPhase && hasHillPhase
+
         val maxVelocityLoss = if (isComplex && finalReps.size > 1) {
             val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
             val lastPeak = finalReps.last().peakVelocity
             if (bestPeak > 0) ((bestPeak - lastPeak) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
         } else 0.0
-        val usesPeakMetric = !exerciseFamily.contains("Hill", ignoreCase = true) &&
-            !exerciseName.contains("Sentadilla", ignoreCase = true) &&
-            !exerciseName.contains("Squat", ignoreCase = true) &&
-            !exerciseName.contains("Banca", ignoreCase = true) &&
-            !exerciseName.contains("Peso Muerto", ignoreCase = true) &&
-            !exerciseName.contains("Deadlift", ignoreCase = true) &&
-            !exerciseName.contains("Hip Thrust", ignoreCase = true) &&
-            !exerciseName.contains("Militar", ignoreCase = true) &&
-            !exerciseName.contains("Overhead Press", ignoreCase = true) &&
-            !exerciseName.contains("Sots", ignoreCase = true)
-        val effectiveMvt = exerciseMvt ?: if (usesPeakMetric) 1.65 else 0.30
+
+        // Determinar la métrica principal del mejor movimiento (evitando confundir "Arranque + Sentadilla de Arranque" con Hill puro)
+        val bestRepIdx = if (finalReps.isNotEmpty()) {
+            finalReps.indices.maxByOrNull { finalReps[it].peakVelocity } ?: 0
+        } else 0
+        val primaryPhaseName = exerciseSequenceNames.getOrNull(bestRepIdx) ?: exerciseName
+        val primaryPhaseModel = resolveExerciseModel(primaryPhaseName)
+        val usesPeakMetric = if (primaryPhaseModel != null) {
+            primaryPhaseModel.usesPeakVelocity
+        } else {
+            !exerciseFamily.contains("Hill", ignoreCase = true) && !isHillExerciseName(primaryPhaseName)
+        }
+        val effectiveMvt = primaryPhaseModel?.mvt ?: exerciseMvt ?: if (usesPeakMetric) 1.65 else 0.32
 
         // 1. Fondo general según tema (Oscuro por defecto / Claro)
         val pageBgColor = if (isDarkTheme) Color.parseColor("#0B0F17") else Color.parseColor("#F8FAFC")
@@ -316,10 +390,11 @@ object BiomechanicalPdfReportGenerator {
         textPaint.color = labelTextColor
         textPaint.textSize = 8.0f
         textPaint.typeface = Typeface.DEFAULT
+        val famLabel = if (isMixedDlpHillComplex) "Complex Mixto (DLP + Hill)" else exerciseFamily
         val famSub = if (usesPeakMetric) {
-            "Umbral VP (1RM): ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $exerciseFamily"
+            "Umbral VP (1RM): ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $famLabel"
         } else {
-            "Umbral VMP (1RM): ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $exerciseFamily"
+            "Umbral VMP (1RM): ${String.format(Locale.US, "%.2f", effectiveMvt)} m/s • $famLabel"
         }
         canvas.drawText(famSub, 215f, 115f, textPaint)
 
@@ -335,10 +410,10 @@ object BiomechanicalPdfReportGenerator {
         textPaint.color = labelTextColor
         textPaint.textSize = 8.2f
         textPaint.typeface = Typeface.DEFAULT
-        val loadSub = if (isMultiRepOrComplex) {
-            "Fatiga: -${String.format(Locale.US, "%.1f", maxVelocityLoss)}% • 1RM: ${estimatedOneRM.toInt()} kg"
-        } else {
-            "1RM Est: ${estimatedOneRM.toInt()} kg (~${pctOneRM.toInt()}%)"
+        val loadSub = when {
+            isMixedDlpHillComplex -> "DLP + Hill • 1RM Ref: ${estimatedOneRM.toInt()} kg"
+            isMultiRepOrComplex -> "Fatiga: -${String.format(Locale.US, "%.1f", maxVelocityLoss)}% • 1RM: ${estimatedOneRM.toInt()} kg"
+            else -> "1RM Est: ${estimatedOneRM.toInt()} kg (~${pctOneRM.toInt()}%)"
         }
         canvas.drawText(loadSub, 415f, 115f, textPaint)
 
@@ -992,7 +1067,32 @@ object BiomechanicalPdfReportGenerator {
             canvas.restore()
         }
 
-        val totalPages = 2
+        // Calcular de antemano el número exacto de páginas (soportando complexes largos de 3, 4, 5, 6+ ejercicios sin recortar)
+        val moveCardH = 142f
+        val moveCardGap = 8f
+        val minInterpHeight = 270f
+        val summaryRows = if (isMultiRepOrComplex) ((finalReps.size + 3) / 4).coerceAtLeast(1) else 0
+        val summaryCardH = if (isMultiRepOrComplex) (34f + summaryRows * 46f) else 0f
+        val totalPages = run {
+            var pagesCount = 2
+            var simY = 92f
+            if (isMultiRepOrComplex) {
+                simY += summaryCardH + 12f
+                for (i in finalReps.indices) {
+                    if (simY + moveCardH > 802f) {
+                        pagesCount++
+                        simY = 92f
+                    }
+                    simY += moveCardH + moveCardGap
+                }
+                simY += 4f
+            }
+            if (simY + minInterpHeight > 802f) {
+                pagesCount++
+            }
+            pagesCount
+        }
+
         textPaint.color = labelTextColor
         textPaint.textSize = 7.5f
         textPaint.typeface = Typeface.DEFAULT
@@ -1008,45 +1108,89 @@ object BiomechanicalPdfReportGenerator {
 
         pdfDocument.finishPage(page)
 
-        // 9. Página 2: Desglose de Serie/Complex (si aplica) + Interpretación Biomecánica & Recomendaciones al final
+        // 9. Páginas 2..N (Paginación dinámica): Desglose completo de todos los movimientos + Interpretación al final
         run {
-            val page2Info = PdfDocument.PageInfo.Builder(595, 842, 2).create()
-            val page2 = pdfDocument.startPage(page2Info)
-            val c2 = page2.canvas
-            c2.drawColor(pageBgColor)
+            var currentPageNum = 2
+            var activePage = pdfDocument.startPage(PdfDocument.PageInfo.Builder(595, 842, currentPageNum).create())
+            var c2 = activePage.canvas
 
-            // Encabezado Página 2
-            paint.color = if (isDarkTheme) Color.parseColor("#111827") else Color.parseColor("#0F172A")
-            paint.style = Paint.Style.FILL
-            val h2Rect = RectF(20f, 20f, 575f, 78f)
-            c2.drawRoundRect(h2Rect, 8f, 8f, paint)
+            fun drawContinuationHeader(canvasPage: Canvas, titleText: String, subtitleText: String) {
+                canvasPage.drawColor(pageBgColor)
+                paint.color = if (isDarkTheme) Color.parseColor("#111827") else Color.parseColor("#0F172A")
+                paint.style = Paint.Style.FILL
+                val hRect = RectF(20f, 20f, 575f, 78f)
+                canvasPage.drawRoundRect(hRect, 8f, 8f, paint)
 
-            textPaint.color = Color.parseColor("#00FFCC")
-            textPaint.textSize = 12.5f
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textPaint.color = Color.parseColor("#00FFCC")
+                textPaint.textSize = 12.2f
+                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                canvasPage.drawText(titleText, 36f, 44f, textPaint)
+
+                textPaint.color = Color.WHITE
+                textPaint.textSize = 9f
+                textPaint.typeface = Typeface.DEFAULT
+                canvasPage.drawText(subtitleText, 36f, 64f, textPaint)
+            }
+
+            fun finishContinuationPage(canvasPage: Canvas, pageObj: PdfDocument.Page, pageIdx: Int) {
+                if (!isPro) {
+                    canvasPage.save()
+                    canvasPage.rotate(-32f, 297f, 421f)
+                    val wmPaint2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = if (isDarkTheme) Color.WHITE else Color.parseColor("#0F172A")
+                        alpha = 20
+                        textSize = 34f
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        textAlign = Paint.Align.CENTER
+                    }
+                    canvasPage.drawText("VBTLab • VERSIÓN GRATIS", 297f, 421f, wmPaint2)
+                    canvasPage.restore()
+                }
+                textPaint.color = labelTextColor
+                textPaint.textSize = 7.5f
+                textPaint.typeface = Typeface.DEFAULT
+                val footerP = if (isPro) {
+                    "VBTLab • Velocidad y Técnica • Desglose Biomecánico & Recomendaciones"
+                } else {
+                    "Generado con VBTLab (Versión Gratis) • Desglose Biomecánico"
+                }
+                canvasPage.drawText(footerP, 24f, 826f, textPaint)
+                val pStr = "Pág $pageIdx de $totalPages"
+                val pW = textPaint.measureText(pStr)
+                canvasPage.drawText(pStr, 571f - pW, 826f, textPaint)
+                pdfDocument.finishPage(pageObj)
+            }
+
             val p2HeaderTitle = if (isMultiRepOrComplex) {
                 "⚡ DESGLOSE POR MOVIMIENTO & INTERPRETACIÓN BIOMECÁNICA"
             } else {
                 "⚡ INTERPRETACIÓN BIOMECÁNICA & RECOMENDACIONES TÉCNICAS"
             }
-            c2.drawText(p2HeaderTitle, 36f, 44f, textPaint)
-
-            textPaint.color = Color.WHITE
-            textPaint.textSize = 9f
-            textPaint.typeface = Typeface.DEFAULT
             val p2Subtitle = if (isMultiRepOrComplex) {
-                "Atleta: $athleteName  •  Carga: ${loadKg.toInt()} kg  •  ${finalReps.size} movimientos registrados"
+                val mixTag = if (isMixedDlpHillComplex) "Complex Mixto (DLP + Ley de Hill)" else "${finalReps.size} movimientos registrados"
+                "Atleta: $athleteName  •  Carga: ${loadKg.toInt()} kg  •  $mixTag"
             } else {
                 "Atleta: $athleteName  •  Ejercicio: $exerciseName  •  Carga: ${loadKg.toInt()} kg"
             }
-            c2.drawText(p2Subtitle, 36f, 64f, textPaint)
+            drawContinuationHeader(c2, p2HeaderTitle, p2Subtitle)
 
             var p2CursorY = 92f
 
+            fun ensureSpaceOnPage(neededHeight: Float, nextHeaderTitle: String) {
+                if (p2CursorY + neededHeight > 802f) {
+                    finishContinuationPage(c2, activePage, currentPageNum)
+                    currentPageNum++
+                    activePage = pdfDocument.startPage(PdfDocument.PageInfo.Builder(595, 842, currentPageNum).create())
+                    c2 = activePage.canvas
+                    drawContinuationHeader(c2, nextHeaderTitle, p2Subtitle)
+                    p2CursorY = 92f
+                }
+            }
+
             if (isMultiRepOrComplex) {
-                // 9A. Tarjeta de Progresión y Retención de Velocidad (altura holgada para que NADA salga del borde)
+                // 9A. Tarjeta Resumen de Serie / Complex (con filas dinámicas de hasta 4 ejercicios por fila)
                 val multiRepTop = p2CursorY
-                val multiRepHeight = 78f
+                val multiRepHeight = summaryCardH
                 val multiRepRect = RectF(20f, multiRepTop, 575f, multiRepTop + multiRepHeight)
 
                 paint.color = Color.parseColor("#0F172A")
@@ -1064,78 +1208,96 @@ object BiomechanicalPdfReportGenerator {
                 textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 c2.drawText("📊 DESGLOSE DE SERIE / COMPLEX • PROGRESIÓN Y RETENCIÓN DE VELOCIDAD", 34f, multiRepTop + 17f, textPaint)
 
-                val lossColor = when {
-                    maxVelocityLoss <= 10.0 -> Color.parseColor("#10B981")
-                    maxVelocityLoss <= 20.0 -> Color.parseColor("#F59E0B")
-                    else -> Color.parseColor("#EF4444")
-                }
-                textPaint.color = lossColor
-                textPaint.textSize = 8.5f
-                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                val lossBadgeText = "Pérdida Total: -${String.format(Locale.US, "%.1f", maxVelocityLoss)}%"
-                val lbW = textPaint.measureText(lossBadgeText)
-                c2.drawText(lossBadgeText, 561f - lbW, multiRepTop + 17f, textPaint)
-
-                val repsCount = finalReps.size.coerceAtMost(6)
-                val totalAvailableW = 527f
-                val gap = 6f
-                val repW = (totalAvailableW - (repsCount - 1) * gap) / repsCount
-                val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
-
-                for (idx in 0 until repsCount) {
-                    val r = finalReps[idx]
-                    val rx = 34f + idx * (repW + gap)
-                    val ry = multiRepTop + 26f
-                    val rBox = RectF(rx, ry, rx + repW, ry + 42f)
-
-                    paint.color = Color.parseColor("#1E293B")
-                    c2.drawRoundRect(rBox, 5f, 5f, paint)
-
-                    val isBest = (r.peakVelocity == bestPeak)
-                    val borderC = if (isBest) Color.parseColor("#10B981") else Color.parseColor("#334155")
-                    paint.color = borderC
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = if (isBest) 1f else 0.7f
-                    c2.drawRoundRect(rBox, 5f, 5f, paint)
-                    paint.style = Paint.Style.FILL
-
-                    textPaint.color = if (isBest) Color.parseColor("#34D399") else Color.parseColor("#94A3B8")
-                    textPaint.textSize = 7.4f
-                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    val rawPhaseName = exerciseSequenceNames.getOrNull(idx)
-                    val rLabel = if (!rawPhaseName.isNullOrBlank()) {
-                        val candidate = "${idx + 1}. $rawPhaseName"
-                        var cut = candidate
-                        while (cut.length > 6 && textPaint.measureText(cut) > repW - 14f) {
-                            cut = cut.dropLast(1)
-                        }
-                        if (cut.length < candidate.length) "$cut." else candidate
-                    } else if (exerciseName.contains("+") || exerciseName.contains("Complex", ignoreCase = true)) {
-                        "Fase ${idx + 1}"
-                    } else {
-                        "Rep ${idx + 1}"
+                val rightBadgeText: String
+                val rightBadgeColor: Int
+                if (isMixedDlpHillComplex) {
+                    rightBadgeText = "Complex Mixto: DLP + Hill"
+                    rightBadgeColor = Color.parseColor("#38BDF8")
+                } else {
+                    rightBadgeText = "Pérdida Total: -${String.format(Locale.US, "%.1f", maxVelocityLoss)}%"
+                    rightBadgeColor = when {
+                        maxVelocityLoss <= 10.0 -> Color.parseColor("#10B981")
+                        maxVelocityLoss <= 20.0 -> Color.parseColor("#F59E0B")
+                        else -> Color.parseColor("#EF4444")
                     }
-                    c2.drawText(rLabel, rx + 8f, ry + 13f, textPaint)
+                }
+                textPaint.color = rightBadgeColor
+                textPaint.textSize = 8.4f
+                textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                val lbW = textPaint.measureText(rightBadgeText)
+                c2.drawText(rightBadgeText, 561f - lbW, multiRepTop + 17f, textPaint)
 
-                    textPaint.color = Color.WHITE
-                    textPaint.textSize = 8.4f
-                    textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    c2.drawText(String.format(Locale.US, "VP %.2f | MV %.2f", r.peakVelocity, r.meanVelocity), rx + 8f, ry + 25.5f, textPaint)
+                val bestPeak = finalReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
+                val chunks = finalReps.chunked(4)
+                chunks.forEachIndexed { rowIdx, rowReps ->
+                    val colsInRow = rowReps.size.coerceAtLeast(1)
+                    val totalAvailableW = 527f
+                    val gap = 6f
+                    val repW = (totalAvailableW - (colsInRow - 1) * gap) / colsInRow
+                    val ry = multiRepTop + 26f + rowIdx * 46f
 
-                    textPaint.textSize = 7.2f
-                    if (isBest) {
-                        textPaint.color = Color.parseColor("#10B981")
-                        c2.drawText("★ PICO MÁX", rx + 8f, ry + 36.5f, textPaint)
-                    } else {
-                        val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
-                        textPaint.color = if (dropPct <= 10.0) Color.parseColor("#38BDF8") else if (dropPct <= 20.0) Color.parseColor("#F59E0B") else Color.parseColor("#EF4444")
-                        c2.drawText(String.format(Locale.US, "-%.1f%%", dropPct), rx + 8f, ry + 36.5f, textPaint)
+                    rowReps.forEachIndexed { colIdx, r ->
+                        val globalIdx = rowIdx * 4 + colIdx
+                        val rx = 34f + colIdx * (repW + gap)
+                        val rBox = RectF(rx, ry, rx + repW, ry + 41f)
+
+                        paint.color = Color.parseColor("#1E293B")
+                        c2.drawRoundRect(rBox, 5f, 5f, paint)
+
+                        val rawPhaseName = exerciseSequenceNames.getOrNull(globalIdx)
+                        val phaseIsHill = !rawPhaseName.isNullOrBlank() && isHillExerciseName(rawPhaseName)
+                        val isBest = (r.peakVelocity == bestPeak)
+                        val borderC = when {
+                            isBest -> Color.parseColor("#10B981")
+                            isMixedDlpHillComplex && phaseIsHill -> Color.parseColor("#38BDF8")
+                            else -> Color.parseColor("#334155")
+                        }
+                        paint.color = borderC
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = if (isBest) 1f else 0.7f
+                        c2.drawRoundRect(rBox, 5f, 5f, paint)
+                        paint.style = Paint.Style.FILL
+
+                        textPaint.color = if (isBest) Color.parseColor("#34D399") else Color.parseColor("#94A3B8")
+                        textPaint.textSize = 7.4f
+                        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        val rLabel = if (!rawPhaseName.isNullOrBlank()) {
+                            val candidate = "${globalIdx + 1}. $rawPhaseName"
+                            var cut = candidate
+                            while (cut.length > 6 && textPaint.measureText(cut) > repW - 14f) {
+                                cut = cut.dropLast(1)
+                            }
+                            if (cut.length < candidate.length) "$cut." else candidate
+                        } else if (exerciseName.contains("+") || exerciseName.contains("Complex", ignoreCase = true)) {
+                            "Fase ${globalIdx + 1}"
+                        } else {
+                            "Rep ${globalIdx + 1}"
+                        }
+                        c2.drawText(rLabel, rx + 8f, ry + 13f, textPaint)
+
+                        textPaint.color = Color.WHITE
+                        textPaint.textSize = 8.4f
+                        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        c2.drawText(String.format(Locale.US, "VP %.2f | MV %.2f", r.peakVelocity, r.meanVelocity), rx + 8f, ry + 25f, textPaint)
+
+                        textPaint.textSize = 7.1f
+                        if (isBest) {
+                            textPaint.color = Color.parseColor("#10B981")
+                            c2.drawText(if (isMixedDlpHillComplex) "★ PICO DLP" else "★ PICO MÁX", rx + 8f, ry + 36f, textPaint)
+                        } else if (isMixedDlpHillComplex && phaseIsHill) {
+                            textPaint.color = Color.parseColor("#38BDF8")
+                            c2.drawText("Ley de Hill (Fuerza)", rx + 8f, ry + 36f, textPaint)
+                        } else {
+                            val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
+                            textPaint.color = if (dropPct <= 10.0) Color.parseColor("#38BDF8") else if (dropPct <= 20.0) Color.parseColor("#F59E0B") else Color.parseColor("#EF4444")
+                            c2.drawText(String.format(Locale.US, "-%.1f%%", dropPct), rx + 8f, ry + 36f, textPaint)
+                        }
                     }
                 }
 
                 p2CursorY = multiRepTop + multiRepHeight + 12f
 
-                // 9B. Tarjetas individuales por movimiento (dimensionadas para dejar siempre espacio amplio a la Interpretación al final)
+                // 9B. Tarjetas individuales para TODOS los movimientos (fluyen automáticamente a Página 3, 4... si es necesario)
                 val safeBodyWeight = athleteWeightKg.coerceAtLeast(30.0)
                 val movementAdvices = buildComplexMovementAdvices(
                     trackingPoints = trackingPoints,
@@ -1143,69 +1305,81 @@ object BiomechanicalPdfReportGenerator {
                     repsList = finalReps,
                     exerciseSequenceNames = exerciseSequenceNames
                 )
-                val shownMoves = finalReps.take(4)
-                val reservedInterpH = 235f
-                val cardGap = 8f
-                val availableMovesH = (804f - reservedInterpH - p2CursorY).coerceAtLeast(180f)
-                val cardH = ((availableMovesH - (shownMoves.size - 1) * cardGap) / shownMoves.size.coerceAtLeast(1))
-                    .coerceIn(96f, 118f)
 
-                shownMoves.forEachIndexed { idx, r ->
+                finalReps.forEachIndexed { idx, r ->
+                    ensureSpaceOnPage(moveCardH, "⚡ DESGLOSE POR MOVIMIENTO (CONTINUACIÓN)")
+
                     val rawPhaseName = exerciseSequenceNames.getOrNull(idx)
                     val moveTitle = when {
                         !rawPhaseName.isNullOrBlank() -> "${idx + 1}. $rawPhaseName"
                         exerciseName.contains("+") || exerciseName.contains("Complex", ignoreCase = true) -> "${idx + 1}. Fase ${idx + 1}"
                         else -> "${idx + 1}. Repetición ${idx + 1}"
                     }
+                    val matchedModel = if (!rawPhaseName.isNullOrBlank()) resolveExerciseModel(rawPhaseName) else null
+                    val phaseIsHill = if (matchedModel != null) {
+                        !matchedModel.usesPeakVelocity || matchedModel.family == com.speedtracker.core.math.VBTExerciseFamily.HILL_TRADITIONAL
+                    } else if (!rawPhaseName.isNullOrBlank()) {
+                        isHillExerciseName(rawPhaseName)
+                    } else false
 
-                    val cRect = RectF(20f, p2CursorY, 575f, p2CursorY + cardH)
+                    val cRect = RectF(20f, p2CursorY, 575f, p2CursorY + moveCardH)
                     paint.color = cardBgColor
                     paint.style = Paint.Style.FILL
                     c2.drawRoundRect(cRect, 8f, 8f, paint)
 
                     val isBest = r.peakVelocity == bestPeak
-                    paint.color = if (isBest) accentHighlightColor else borderColor
+                    paint.color = when {
+                        isBest -> accentHighlightColor
+                        isMixedDlpHillComplex && phaseIsHill -> Color.parseColor("#38BDF8")
+                        else -> borderColor
+                    }
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = if (isBest) 1.4f else 1f
                     c2.drawRoundRect(cRect, 8f, 8f, paint)
                     paint.style = Paint.Style.FILL
 
+                    val familySuffix = if (phaseIsHill) "  •  Ley de Hill" else "  •  DLP (Olímpico)"
                     textPaint.color = if (isBest) accentHighlightColor else primaryTextColor
-                    textPaint.textSize = 11f
+                    textPaint.textSize = 10.8f
                     textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    c2.drawText(moveTitle, 36f, p2CursorY + 21f, textPaint)
-
-                    val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
-                    val badgeTxt = if (isBest) "★ PICO MÁXIMO" else String.format(Locale.US, "Pérdida: -%.1f%%", dropPct)
-                    textPaint.color = if (isBest) {
-                        Color.parseColor("#10B981")
-                    } else if (dropPct <= 10.0) {
-                        Color.parseColor("#38BDF8")
-                    } else if (dropPct <= 20.0) {
-                        Color.parseColor("#F59E0B")
-                    } else {
-                        Color.parseColor("#EF4444")
-                    }
-                    textPaint.textSize = 9.5f
-                    val bW = textPaint.measureText(badgeTxt)
-                    c2.drawText(badgeTxt, 559f - bW, p2CursorY + 21f, textPaint)
-
-                    paint.color = rowBorderColor
-                    c2.drawLine(36f, p2CursorY + 28f, 559f, p2CursorY + 28f, paint)
+                    c2.drawText(moveTitle + familySuffix, 36f, p2CursorY + 20f, textPaint)
 
                     val estVmp = (r.meanVelocity * 1.05).coerceAtMost(r.peakVelocity)
-                    val estAccel = (r.peakVelocity / 0.55).coerceIn(0.5, 6.0) * 1.5
-                    val estForceN = loadKg * (9.81 + estAccel)
+                    val refMvtMove = matchedModel?.mvt ?: if (phaseIsHill) 0.32 else 1.65
+                    val dropPct = if (bestPeak > 0) ((bestPeak - r.peakVelocity) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
+                    val badgeTxt: String
+                    val badgeCol: Int
+                    if (isMixedDlpHillComplex && phaseIsHill) {
+                        badgeTxt = if (estVmp >= refMvtMove * 1.5) "✓ ÓPTIMO LEY DE HILL" else "Fuerza Controlada (Hill)"
+                        badgeCol = Color.parseColor("#38BDF8")
+                    } else if (isBest) {
+                        badgeTxt = if (isMixedDlpHillComplex) "★ PICO DLP" else "★ PICO MÁXIMO"
+                        badgeCol = Color.parseColor("#10B981")
+                    } else {
+                        badgeTxt = String.format(Locale.US, "Pérdida: -%.1f%%", dropPct)
+                        badgeCol = when {
+                            dropPct <= 10.0 -> Color.parseColor("#38BDF8")
+                            dropPct <= 20.0 -> Color.parseColor("#F59E0B")
+                            else -> Color.parseColor("#EF4444")
+                        }
+                    }
+                    textPaint.color = badgeCol
+                    textPaint.textSize = 9.0f
+                    val bW = textPaint.measureText(badgeTxt)
+                    c2.drawText(badgeTxt, 559f - bW, p2CursorY + 20f, textPaint)
+
+                    paint.color = rowBorderColor
+                    c2.drawLine(36f, p2CursorY + 27f, 559f, p2CursorY + 27f, paint)
+
+                    // Fórmulas físicas unificadas con Página 1 (coherencia 100% entre hojas)
+                    val estTimeToPeakSec = if (phaseIsHill) 0.65 else 0.58
+                    val estMeanAccel = (r.peakVelocity / estTimeToPeakSec).coerceIn(0.8, 9.0)
+                    val estPeakAccel = (estMeanAccel * 1.45).coerceIn(1.2, 14.0)
+                    val estForceN = loadKg * (9.81 + estPeakAccel)
                     val estPowerW = estForceN * r.peakVelocity
                     val estRelPower = estPowerW / safeBodyWeight
                     val romCm = (r.romMeters * 100.0).toInt().coerceAtLeast(15)
 
-                    val matchedModel = if (!rawPhaseName.isNullOrBlank()) {
-                        com.speedtracker.core.math.VBTExerciseModel.values().find {
-                            it.shortName.equals(rawPhaseName.trim(), ignoreCase = true) ||
-                                it.displayName.contains(rawPhaseName.trim(), ignoreCase = true)
-                        }
-                    } else null
                     val estMove1RM = matchedModel?.estimateOneRM(loadKg, r.peakVelocity, r.meanVelocity)
                         ?: (loadKg / ((140.0 - 28.5 * r.peakVelocity).coerceIn(35.0, 98.0) / 100.0)).coerceAtLeast(loadKg)
 
@@ -1221,19 +1395,19 @@ object BiomechanicalPdfReportGenerator {
                         "1RM EST. / CARGA" to "${estMove1RM.toInt()} kg (${loadKg.toInt()} kg)"
                     )
 
-                    val row1LblY = p2CursorY + 42f
-                    val row1ValY = p2CursorY + 55f
-                    val row2LblY = p2CursorY + 71f
-                    val row2ValY = p2CursorY + 84f
+                    val row1LblY = p2CursorY + 41f
+                    val row1ValY = p2CursorY + 54f
+                    val row2LblY = p2CursorY + 70f
+                    val row2ValY = p2CursorY + 83f
 
                     topRowLabels.forEachIndexed { cIdx, (lbl, valStr) ->
                         val x = colsX[cIdx]
                         textPaint.color = labelTextColor
-                        textPaint.textSize = 7.5f
+                        textPaint.textSize = 7.4f
                         textPaint.typeface = Typeface.DEFAULT
                         c2.drawText(lbl, x, row1LblY, textPaint)
 
-                        textPaint.color = if (cIdx == 0) accentHighlightColor else primaryTextColor
+                        textPaint.color = if (cIdx == 0 && !phaseIsHill) accentHighlightColor else if (cIdx == 2 && phaseIsHill) Color.parseColor("#38BDF8") else primaryTextColor
                         textPaint.textSize = 10.2f
                         textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                         c2.drawText(valStr, x, row1ValY, textPaint)
@@ -1242,7 +1416,7 @@ object BiomechanicalPdfReportGenerator {
                     botRowLabels.forEachIndexed { cIdx, (lbl, valStr) ->
                         val x = colsX[cIdx]
                         textPaint.color = labelTextColor
-                        textPaint.textSize = 7.5f
+                        textPaint.textSize = 7.4f
                         textPaint.typeface = Typeface.DEFAULT
                         c2.drawText(lbl, x, row2LblY, textPaint)
 
@@ -1252,28 +1426,28 @@ object BiomechanicalPdfReportGenerator {
                         c2.drawText(valStr, x, row2ValY, textPaint)
                     }
 
+                    // Análisis y sugerencia técnica detallada en párrafo completo (hasta 3 líneas sin recortar)
                     val moveAdvice = movementAdvices.getOrNull(idx)?.recommendation
                     if (!moveAdvice.isNullOrBlank()) {
-                        textPaint.color = accentHighlightColor
+                        paint.color = Color.parseColor("#1E293B")
+                        val advBox = RectF(34f, p2CursorY + 91f, 561f, p2CursorY + moveCardH - 7f)
+                        c2.drawRoundRect(advBox, 5f, 5f, paint)
+
+                        textPaint.color = if (phaseIsHill && isMixedDlpHillComplex) Color.parseColor("#7DD3FC") else accentHighlightColor
                         textPaint.textSize = 7.2f
-                        textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                        var trimmedAdvice = "💡 $moveAdvice"
-                        while (trimmedAdvice.length > 15 && textPaint.measureText(trimmedAdvice) > 520f) {
-                            trimmedAdvice = trimmedAdvice.dropLast(1)
-                        }
-                        if (trimmedAdvice.length < ("💡 $moveAdvice").length) {
-                            trimmedAdvice = trimmedAdvice.dropLast(1) + "…"
-                        }
-                        c2.drawText(trimmedAdvice, 36f, p2CursorY + cardH - 10f, textPaint)
+                        textPaint.typeface = Typeface.DEFAULT
+                        drawWrappedParagraph(c2, "💡 $moveAdvice", 42f, p2CursorY + 103f, 510f, 10.2f, textPaint)
                     }
 
-                    p2CursorY += cardH + cardGap
+                    p2CursorY += moveCardH + moveCardGap
                 }
 
                 p2CursorY += 4f
             }
 
             // 9C. Tarjeta de Interpretación Biomecánica & Recomendaciones Técnicas SIEMPRE AL FINAL DEL INFORME
+            ensureSpaceOnPage(minInterpHeight, "⚡ INTERPRETACIÓN BIOMECÁNICA & RECOMENDACIONES TÉCNICAS")
+
             val interpTop = p2CursorY
             val interpBottomLimit = 804f
             val interpRect = RectF(20f, interpTop, 575f, interpBottomLimit)
@@ -1305,7 +1479,9 @@ object BiomechanicalPdfReportGenerator {
                 timeToPeakMs = timeToPeakMs,
                 rfdNPerSec = rfdNPerSec,
                 multiReps = finalReps,
-                exerciseName = exerciseName
+                exerciseName = exerciseName,
+                isMixedDlpHillComplex = isMixedDlpHillComplex,
+                exerciseSequenceNames = exerciseSequenceNames
             )
 
             val marginX = 36f
@@ -1371,9 +1547,9 @@ object BiomechanicalPdfReportGenerator {
             c2.drawText(potLine, marginX + 10f, curY + 2f, textPaint)
             curY += 16f
 
-            // Bloque 2: Dinámica de Serie & Fatiga o Control Técnico
-            val block2Title = if (isMultiRepOrComplex) "• DINÁMICA DE SERIE & FATIGA: ${eval.fatigueTag ?: "PERFIL DE PÉRDIDA DE VELOCIDAD"}" else "• CONTROL TÉCNICO: ${eval.driftTag}"
-            textPaint.color = Color.parseColor("#FFD600")
+            // Bloque 2: Dinámica de Serie & Fatiga o Complex Mixto DLP + Hill
+            val block2Title = if (isMultiRepOrComplex) "• ${eval.fatigueTag ?: "DINÁMICA DE SERIE & FATIGA"}" else "• CONTROL TÉCNICO: ${eval.driftTag}"
+            textPaint.color = if (isMixedDlpHillComplex) Color.parseColor("#38BDF8") else Color.parseColor("#FFD600")
             textPaint.textSize = 8.6f
             textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             c2.drawText(block2Title, marginX, curY, textPaint)
@@ -1397,14 +1573,14 @@ object BiomechanicalPdfReportGenerator {
 
             // Bloque 3: Caja de Prescripción de Carga Práctica para la Próxima Serie
             val recBoxTop = curY
-            if (interpBottomLimit - recBoxTop >= 34f) {
+            if (interpBottomLimit - recBoxTop >= 36f) {
                 textPaint.color = Color.parseColor("#F8FAFC")
                 textPaint.textSize = 7.8f
                 textPaint.typeface = Typeface.DEFAULT
                 val estimatedRecLines = estimateWrappedLines(eval.loadRecommendation, contentW - 24f, textPaint)
                 val recBoxHeight = (22f + estimatedRecLines * 11f + 10f)
-                    .coerceAtLeast(38f)
-                    .coerceAtMost((interpBottomLimit - recBoxTop - 10f).coerceAtLeast(34f))
+                    .coerceAtLeast(40f)
+                    .coerceAtMost((interpBottomLimit - recBoxTop - 10f).coerceAtLeast(36f))
 
                 val recBox = RectF(marginX, recBoxTop, 559f, recBoxTop + recBoxHeight)
                 paint.color = Color.parseColor("#1E293B")
@@ -1427,34 +1603,7 @@ object BiomechanicalPdfReportGenerator {
                 drawWrappedParagraph(c2, eval.loadRecommendation, marginX + 12f, recBoxTop + 26f, contentW - 24f, 10.8f, textPaint)
             }
 
-            if (!isPro) {
-                c2.save()
-                c2.rotate(-32f, 297f, 421f)
-                val wmPaint2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (isDarkTheme) Color.WHITE else Color.parseColor("#0F172A")
-                    alpha = 20
-                    textSize = 34f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    textAlign = Paint.Align.CENTER
-                }
-                c2.drawText("VBTLab • VERSIÓN GRATIS", 297f, 421f, wmPaint2)
-                c2.restore()
-            }
-
-            textPaint.color = labelTextColor
-            textPaint.textSize = 7.5f
-            textPaint.typeface = Typeface.DEFAULT
-            val footerP2 = if (isPro) {
-                "VBTLab • Velocidad y Técnica • Interpretación Biomecánica & Recomendaciones"
-            } else {
-                "Generado con VBTLab (Versión Gratis) • Interpretación Biomecánica"
-            }
-            c2.drawText(footerP2, 24f, 826f, textPaint)
-            val p2Str = "Pág 2 de $totalPages"
-            val p2W = textPaint.measureText(p2Str)
-            c2.drawText(p2Str, 571f - p2W, 826f, textPaint)
-
-            pdfDocument.finishPage(page2)
+            finishContinuationPage(c2, activePage, currentPageNum)
         }
 
         // Guardar archivo PDF en almacenamiento interno accesible para informes
@@ -1900,20 +2049,22 @@ object BiomechanicalPdfReportGenerator {
         timeToPeakMs: Long?,
         rfdNPerSec: Int?,
         multiReps: List<RepResult> = emptyList(),
-        exerciseName: String = ""
+        exerciseName: String = "",
+        isMixedDlpHillComplex: Boolean = false,
+        exerciseSequenceNames: List<String> = emptyList()
     ): BiomechanicalEvaluation {
         val (velTag, velDetail) = when {
             peakVelocity >= 2.20 -> Pair(
                 "VELOCIDAD EXPLOSIVA ALTA (VP ≥ 2.20 m/s)",
-                "Excelente aceleración y transmisión de potencia neuromuscular en el tirón. La barra aceleró fluidamente y sin puntos de desaceleración temprana."
+                "Excelente aceleración y transmisión de potencia neuromuscular en el tirón. La barra aceleró fluidamente y sin puntos de desaceleración temprana, generando alta transferencia de potencia."
             )
             peakVelocity >= 1.70 -> Pair(
                 "FUERZA-POTENCIA ÓPTIMA (VP 1.70 - 2.19 m/s)",
                 "Desplazamiento vertical sólido y controlado para ${loadKg.toInt()} kg (~${pctOneRM.toInt()}% 1RM). Gran sincronización concéntrica y reclutamiento motor coordinado."
             )
             else -> Pair(
-                "FUERZA MÁXIMA / ZONA DE CARGA LÍMITE (VP < 1.70 m/s)",
-                "Carga pesada con velocidad desacelerada. Demanda máxima de reclutamiento neuromuscular y mayor tiempo bajo tensión mecánica."
+                "FUERZA MÁXIMA / CONTROL DE CARGA (VP < 1.70 m/s)",
+                "Ejecución en zona de fuerza controlada o carga alta. Demanda elevada de reclutamiento neuromuscular, estabilidad articular y tiempo bajo tensión mecánica."
             )
         }
 
@@ -1942,14 +2093,17 @@ object BiomechanicalPdfReportGenerator {
             val bestPeak = multiReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
             val lastPeak = multiReps.last().peakVelocity
             val lossPct = if (bestPeak > 0) ((bestPeak - lastPeak) / bestPeak * 100.0).coerceAtLeast(0.0) else 0.0
-            val isComplex = exerciseName.contains("Complex", ignoreCase = true) || exerciseName.contains("+")
+            val isComplex = exerciseName.contains("Complex", ignoreCase = true) || exerciseName.contains("+") || exerciseSequenceNames.size > 1
 
-            if (isComplex) {
-                fatigueTag = "TRANSICIÓN EN COMPLEX (Pérdida: -${String.format(Locale.US, "%.1f", lossPct)}%)"
+            if (isMixedDlpHillComplex) {
+                fatigueTag = "COMPLEX MIXTO DLP + LEY DE HILL (Diferencia de velocidad esperada)"
+                fatigueDetail = "Este complex combina levantamientos olímpicos balísticos (DLP, evaluados por Velocidad Pico ≥ 1.65 m/s) con ejercicios de fuerza controlada (Ley de Hill, evaluados por VMP con umbral 1RM ~0.30-0.35 m/s). Por ello, la menor velocidad pico registrada en la fase de Ley de Hill NO representa fatiga excesiva ni un problema técnico, sino la naturaleza biomecánica distinta de ambos patrones motores. Evalúa cada movimiento según su propia tarjeta individual."
+            } else if (isComplex) {
+                fatigueTag = "DINÁMICA DE SERIE & FATIGA: TRANSICIÓN EN COMPLEX (-${String.format(Locale.US, "%.1f", lossPct)}%)"
                 fatigueDetail = when {
                     lossPct <= 10.0 -> "Excelente retención de velocidad entre los movimientos del complex. La transferencia del tirón hacia la recepción o segundo ejercicio fue inmediata y altamente dinámica."
                     lossPct <= 20.0 -> "Pérdida moderada de velocidad en el encadenamiento del complex. Asegurar fijar bien la posición intermedia y respirar antes de iniciar la segunda fase."
-                    else -> "Fatiga acusada en la fase final del complex (-${String.format(Locale.US, "%.1f", lossPct)}%). Se recomienda reducir 5-10% la carga para consolidar la sincronización sin degradar la técnica."
+                    else -> "Fatiga acusada entre ejercicios de la misma familia (-${String.format(Locale.US, "%.1f", lossPct)}%). Se recomienda reducir 5-10% la carga o aumentar el descanso a 3-4 min para sostener la explosividad."
                 }
             } else {
                 fatigueTag = "FATIGA INTRASERIE VBT (-${String.format(Locale.US, "%.1f", lossPct)}%)"
@@ -1962,6 +2116,15 @@ object BiomechanicalPdfReportGenerator {
         }
 
         val loadRec = when {
+            isMixedDlpHillComplex -> {
+                if (pctOneRM < 75.0 && peakVelocity >= 2.0) {
+                    "Complex mixto (DLP + Ley de Hill) ejecutado con amplia reserva en ambos patrones. Puedes mantener ${loadKg.toInt()} kg para pulir ritmo y transiciones, o progresar +2.5 kg a +5.0 kg con pausas de 2-3 min entre series."
+                } else if (pctOneRM <= 85.0) {
+                    "Excelente zona de trabajo para complex mixto (${loadKg.toInt()} kg, ~${pctOneRM.toInt()}% 1RM en el movimiento olímpico). Mantén esta carga con 2-3 min de descanso para consolidar transferencia de fuerza y estabilidad."
+                } else {
+                    "Complex en intensidad submáxima (>85% 1RM). Respeta 3-4 min de recuperación completa entre series para preservar la explosividad del movimiento DLP y la solidez técnica en la fase de Ley de Hill."
+                }
+            }
             multiReps.size > 1 -> {
                 val bestPeak = multiReps.maxOfOrNull { it.peakVelocity } ?: peakVelocity
                 val lastPeak = multiReps.last().peakVelocity
