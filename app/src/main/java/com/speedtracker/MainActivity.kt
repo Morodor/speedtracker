@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -289,22 +288,11 @@ fun SpeedTrackerApp() {
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .zIndex(if (isActiveTab) 1f else 0f)
-                                            .graphicsLayer { alpha = if (isActiveTab) 1f else 0f }
+                                            .graphicsLayer {
+                                                alpha = if (isActiveTab) 1f else 0f
+                                                translationX = if (isActiveTab) 0f else 100_000f
+                                            }
                                             .background(VBTLabColors.BgCanvas)
-                                            .then(
-                                                if (isActiveTab) {
-                                                    Modifier.pointerInput(Unit) {
-                                                        awaitPointerEventScope {
-                                                            while (true) {
-                                                                val event = awaitPointerEvent()
-                                                                event.changes.forEach { it.consume() }
-                                                            }
-                                                        }
-                                                    }
-                                                } else {
-                                                    Modifier
-                                                }
-                                            )
                                     ) {
                                         when (tabId) {
                                             "dashboard" -> DashboardScreen(
