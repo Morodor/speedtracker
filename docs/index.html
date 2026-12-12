@@ -230,6 +230,94 @@
       font-weight: 700;
       color: var(--cyan);
     }
+    .family-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    details.family-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      transition: border-color 0.2s ease;
+    }
+    details.family-card.dlp { border-color: rgba(0, 255, 204, 0.35); }
+    details.family-card.hill { border-color: rgba(56, 189, 248, 0.35); }
+    details.family-card summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+    details.family-card summary::-webkit-details-marker { display: none; }
+    details.family-card.dlp summary { color: var(--cyan); }
+    details.family-card.hill summary { color: #38bdf8; }
+    details.family-card summary::after {
+      content: "▾";
+      font-size: 1rem;
+      transition: transform 0.2s ease;
+    }
+    details.family-card[open] summary::after { transform: rotate(180deg); }
+    .family-summary-sub {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .family-body {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      color: #cbd5e1;
+      font-size: 0.88rem;
+      display: grid;
+      gap: 6px;
+    }
+    .science-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .filter-btn {
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-btn:hover { color: var(--text); border-color: var(--cyan); }
+    .filter-btn.active {
+      background: var(--cyan);
+      color: #061014;
+      border-color: var(--cyan);
+    }
+    .paper-card.hidden { display: none; }
+    .paper-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .paper-tag.hill { color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }
+    .paper-tag.dlp { color: var(--cyan); border-color: rgba(0, 255, 204, 0.35); }
+    .paper-tag.fatiga { color: var(--amber); border-color: rgba(255, 179, 0, 0.35); }
     .pricing-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -285,7 +373,7 @@
       .grid-3 { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 640px) {
-      .grid-3, .science-grid { grid-template-columns: 1fr; }
+      .grid-3, .science-grid, .family-grid { grid-template-columns: 1fr; }
       header { padding: 10px 14px; flex-direction: column; gap: 8px; }
       nav { width: 100%; justify-content: center; flex-wrap: wrap; gap: 8px 14px; font-size: 0.84rem; }
       .hero { padding: 28px 16px 24px; text-align: center; }
@@ -345,11 +433,11 @@
         <img src="logo.png" alt="VBTLab App Icon" />
         <h3>Morodor Studio</h3>
         <p style="color: var(--muted); font-size: 0.9rem;">
-          Basado en la evidencia cient&#237;fica de Gonz&#225;lez-Badillo, S&#225;nchez-Medina, Pareja-Blanco y Suchomel.
+          Basado en 13 estudios revisados por pares: Hill (1938), Gonz&#225;lez-Badillo, S&#225;nchez-Medina, Suchomel, Gourgoulis, Nagao y Soriano.
         </p>
         <div class="stat-grid">
-          <div class="stat"><strong>+40</strong><span>Ejercicios</span></div>
-          <div class="stat"><strong>m/s &amp; W</strong><span>Telemetr&#237;a</span></div>
+          <div class="stat"><strong>42</strong><span>Ejercicios</span></div>
+          <div class="stat"><strong>13</strong><span>Estudios</span></div>
           <div class="stat"><strong>100%</strong><span>Local</span></div>
         </div>
       </div>
@@ -360,28 +448,28 @@
       <p class="section-sub">Herramientas de nivel profesional para entrenadores de halterofilia, powerlifting y preparaci&#243;n f&#237;sica.</p>
       <div class="grid-3">
         <div class="card">
-          <h3>&#128249; Trayectoria de Barra y Curvas</h3>
-          <p>Calibra el disco ol&#237;mpico (45 cm) con detecci&#243;n autom&#225;tica y obt&#233;n seguimiento cuadro a cuadro, curvas cinem&#225;ticas y videos MP4 exportados con HUD.</p>
+          <h3>&#128249; Trayectoria, Auto-Zoom y Pantalla Completa</h3>
+          <p>Calibra el disco ol&#237;mpico (450 mm) con detecci&#243;n autom&#225;tica y auto-zoom directo, visualiza el video analizado en pantalla completa con telemetr&#237;a de Velocidad y Aceleraci&#243;n y exporta MP4 con HUD y audio.</p>
         </div>
         <div class="card">
-          <h3>&#128202; M&#233;tricas de Fuerza y 1RM</h3>
-          <p>Calcula Velocidad Pico (PV), Media (VM), Propulsiva (VMP), Potencia (W y W/kg), Fuerza (N), RFD, Trabajo (J) y 1RM estimado al instante.</p>
+          <h3>&#128202; DLP y Ley de Hill (1RM y Potencia)</h3>
+          <p>Diferencia autom&#225;ticamente derivados ol&#237;mpicos (Velocidad Pico: 1.25&#8211;1.85 m/s) y fuerza tradicional (VMP: 0.15&#8211;0.35 m/s), calculando Potencia (W y W/kg), Fuerza (N), RFD, Trabajo (J) y 1RM.</p>
         </div>
         <div class="card">
-          <h3>&#128196; Informes PDF Biomec&#225;nicos</h3>
-          <p>Genera reportes listos para compartir con 4 fotogramas clave, diagn&#243;stico t&#233;cnico y prescripci&#243;n de carga para la siguiente serie.</p>
+          <h3>&#128196; Informes PDF Multip&#225;gina</h3>
+          <p>Genera reportes biomec&#225;nicos completos con 4 fotogramas clave, desglose por repetici&#243;n, recomendaciones t&#233;cnicas detalladas por ejercicio y paginaci&#243;n autom&#225;tica para series o complex extensos.</p>
         </div>
         <div class="card">
           <h3>&#9889; Medici&#243;n R&#225;pida en Vivo</h3>
-          <p>Feedback de velocidad en tiempo real durante la serie con Coach de Voz y alertas por p&#233;rdida de velocidad.</p>
+          <p>Feedback en tiempo real con Coach de Voz en espa&#241;ol latino (voz masculina y femenina), pantalla siempre activa, seguimiento anti-interferencia de discos de fondo y alertas de p&#233;rdida de velocidad.</p>
         </div>
         <div class="card">
-          <h3>&#128279; Secuencias Complex</h3>
-          <p>Analiza m&#250;ltiples movimientos en un mismo video (por ejemplo, Clean + Front Squat + Jerk) con tabla comparativa por fase.</p>
+          <h3>&#128279; Secuencias Complex Inteligentes</h3>
+          <p>Analiza m&#250;ltiples movimientos en un mismo video (por ejemplo, Clean + Front Squat + Jerk), distinguiendo ca&#237;das naturales de velocidad en complex mixtos DLP + Ley de Hill frente a fatiga real.</p>
         </div>
         <div class="card">
-          <h3>&#128101; Gesti&#243;n de Atletas y Evoluci&#243;n</h3>
-          <p>Registra fichas individuales, marcas personales (PB), historial completo de sesiones y comparativas de progreso entre fechas y cargas.</p>
+          <h3>&#128101; Atletas, Filtros y Gu&#237;a de Grabaci&#243;n</h3>
+          <p>Fichas individuales, historial filtrable por Ley de Hill, DLP o Complex, comparativas de evoluci&#243;n, biblioteca cient&#237;fica integrada y gu&#237;a de grabaci&#243;n para m&#225;xima precisi&#243;n &#243;ptica.</p>
         </div>
       </div>
     </section>
@@ -399,43 +487,177 @@
     </section>
 
     <section id="ciencia">
-      <h2>Respaldo Cient&#237;fico</h2>
-      <p class="section-sub">Los c&#225;lculos de carga&#8211;velocidad, p&#233;rdida de velocidad y derivados ol&#237;mpicos de VBTLab se fundamentan en publicaciones revisadas por pares.</p>
+      <h2>Respaldo Cient&#237;fico (13 Estudios)</h2>
+      <p class="section-sub">Los c&#225;lculos de carga&#8211;velocidad, p&#233;rdida de velocidad y derivados ol&#237;mpicos de VBTLab se fundamentan en 13 publicaciones revisadas por pares, separando las dos grandes familias biomec&#225;nicas del VBT.</p>
+
+      <div class="family-grid">
+        <details class="family-card dlp">
+          <summary>
+            <div>
+              DLP (Derivados del Levantamiento Ol&#237;mpico)
+              <span class="family-summary-sub">Movimientos bal&#237;sticos &#8226; Velocidad Pico (PV: 1.25&#8211;1.85 m/s)</span>
+            </div>
+          </summary>
+          <div class="family-body">
+            <div>Agrupa movimientos bal&#237;sticos y ol&#237;mpicos (Arranque, Cargada, Envi&#243;n y tirones) donde la barra debe superar una altura cr&#237;tica en milisegundos.</div>
+            <div><strong>&#8226; M&#233;trica clave:</strong> Velocidad Pico (PV en m/s) durante la triple extensi&#243;n.</div>
+            <div><strong>&#8226; Umbral t&#233;cnico (1RM):</strong> 1.25&#8211;1.85 m/s (Snatch &#8776; 1.65 m/s, Clean &#8776; 1.45 m/s, variantes Power &#8805; 1.70 m/s).</div>
+            <div><strong>&#8226; Evidencia:</strong> Gourgoulis (2009), Harbili (2012), Nagao (2019), Suchomel (2015, 2024) y Soriano (2024).</div>
+          </div>
+        </details>
+
+        <details class="family-card hill">
+          <summary>
+            <div>
+              Ley de Hill (Fuerza Tradicional)
+              <span class="family-summary-sub">Fuerza tradicional (Hill, 1938) &#8226; VMP (0.15&#8211;0.35 m/s)</span>
+            </div>
+          </summary>
+          <div class="family-body">
+            <div>Basada en la ecuaci&#243;n hiperb&#243;lica fuerza&#8211;velocidad de A. V. Hill (1938): a mayor carga relativa (%1RM), menor velocidad de acortamiento muscular y mayor tiempo bajo tensi&#243;n.</div>
+            <div><strong>&#8226; M&#233;trica clave:</strong> Velocidad Media Propulsiva (VMP en m/s), descartando la fase de frenado final.</div>
+            <div><strong>&#8226; Umbral de 1RM:</strong> 0.15&#8211;0.35 m/s (Sentadilla &#8776; 0.30, Front Squat &#8776; 0.32, Press Banca &#8776; 0.17, Peso Muerto &#8776; 0.15, Hip Thrust &#8776; 0.24, Press Militar &#8776; 0.20).</div>
+            <div><strong>&#8226; Evidencia:</strong> Hill (1938), Gonz&#225;lez-Badillo &amp; S&#225;nchez-Medina (2010), Mart&#237;nez-Cava (2019), Benavides-Ubric (2020) y Nieto-Acevedo (2023).</div>
+          </div>
+        </details>
+      </div>
+
+      <div class="science-filters" role="tablist" aria-label="Filtrar estudios cient&#237;ficos">
+        <button class="filter-btn active" type="button" data-filter="all">Todos (13)</button>
+        <button class="filter-btn" type="button" data-filter="hill">Ley de Hill (5)</button>
+        <button class="filter-btn" type="button" data-filter="dlp">Ol&#237;mpicos DLP (6)</button>
+        <button class="filter-btn" type="button" data-filter="fatiga">Fatiga VBT (2)</button>
+      </div>
+
       <div class="science-grid">
-        <article class="paper-card">
+        <article class="paper-card" data-category="hill">
           <div>
+            <span class="paper-tag hill">Ley de Hill &#8226; Fundamento</span>
+            <div class="paper-meta">Hill, A. V. (1938)</div>
+            <h3>The heat of shortening and the dynamic constants of muscle</h3>
+          </div>
+          <p>Estudio cl&#225;sico (Premio Nobel A. V. Hill) que formula la ecuaci&#243;n hiperb&#243;lica fuerza&#8211;velocidad del m&#250;sculo esquel&#233;tico: base fisiol&#243;gica directa de los ejercicios de fuerza tradicional en VBT.</p>
+          <a class="paper-link" href="https://doi.org/10.1098/rspb.1938.0050" target="_blank" rel="noopener noreferrer">Proc R Soc Lond B &#8226; DOI: 10.1098/rspb.1938.0050 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="hill">
+          <div>
+            <span class="paper-tag hill">Ley de Hill &#8226; VMP</span>
             <div class="paper-meta">Gonz&#225;lez-Badillo &amp; S&#225;nchez-Medina (2010)</div>
             <h3>Movement velocity as a measure of loading intensity in resistance training</h3>
           </div>
-          <p>Base cient&#237;fica de la relaci&#243;n carga&#8211;velocidad (Ley de Hill) usada para estimar el %1RM mediante Velocidad Media Propulsiva (VMP).</p>
+          <p>Estudio fundacional de la relaci&#243;n carga&#8211;velocidad usada para estimar el %1RM y definir umbrales m&#237;nimos de Velocidad Media Propulsiva (VMP &#8776; 0.17 m/s en Press Banca).</p>
           <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/20180176/" target="_blank" rel="noopener noreferrer">Int J Sports Med &#8226; PMID: 20180176 &#8599;</a>
         </article>
 
-        <article class="paper-card">
+        <article class="paper-card" data-category="fatiga">
           <div>
+            <span class="paper-tag fatiga">Fatiga VBT</span>
             <div class="paper-meta">S&#225;nchez-Medina &amp; Gonz&#225;lez-Badillo (2011)</div>
             <h3>Velocity loss as an indicator of neuromuscular fatigue during resistance training</h3>
           </div>
-          <p>Valida la p&#233;rdida porcentual de velocidad intraserie como indicador objetivo de fatiga neuromuscular y metab&#243;lica.</p>
+          <p>Valida la p&#233;rdida porcentual de velocidad intraserie como indicador objetivo de fatiga neuromuscular y estr&#233;s metab&#243;lico en entrenamiento de fuerza.</p>
           <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/21311352/" target="_blank" rel="noopener noreferrer">Med Sci Sports Exerc &#8226; PMID: 21311352 &#8599;</a>
         </article>
 
-        <article class="paper-card">
+        <article class="paper-card" data-category="fatiga">
           <div>
+            <span class="paper-tag fatiga">Fatiga VBT</span>
             <div class="paper-meta">Pareja-Blanco et al. (2017)</div>
-            <h3>Effects of velocity loss during resistance training on athletic performance</h3>
+            <h3>Effects of velocity loss during resistance training on athletic performance, strength gains and muscle adaptations</h3>
           </div>
-          <p>Demuestra que limitar la p&#233;rdida de velocidad al 10&#8211;20% optimiza fuerza y potencia sin generar fatiga residual excesiva.</p>
+          <p>Demuestra que detener la serie con un 10&#8211;20% de p&#233;rdida de velocidad optimiza la potencia, fuerza r&#225;pida y calidad t&#233;cnica sin fatiga residual excesiva.</p>
           <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/27038416/" target="_blank" rel="noopener noreferrer">Scand J Med Sci Sports &#8226; PMID: 27038416 &#8599;</a>
         </article>
 
-        <article class="paper-card">
+        <article class="paper-card" data-category="hill">
           <div>
-            <div class="paper-meta">Suchomel, Comfort &amp; Stone (2015)</div>
-            <h3>Weightlifting Pulling Derivatives: Rationale for Implementation and Application</h3>
+            <span class="paper-tag hill">Ley de Hill &#8226; Sentadilla</span>
+            <div class="paper-meta">Mart&#237;nez-Cava, Mor&#225;n-Navarro, S&#225;nchez-Medina et al. (2019)</div>
+            <h3>Velocity- and power-load relationships in the half, parallel and full back squat</h3>
           </div>
-          <p>Fundamenta el uso de derivados del levantamiento ol&#237;mpico (DLP) y la Velocidad Pico (PV) para medir potencia y triple extensi&#243;n.</p>
-          <a class="paper-link" href="https://doi.org/10.1007/s40279-015-0314-y" target="_blank" rel="noopener noreferrer">Sports Medicine &#8226; DOI &#8599;</a>
+          <p>Define las curvas carga&#8211;velocidad y potencia en sentadilla completa, paralela y media, situando el umbral VMP de 1RM en torno a 0.30&#8211;0.32 m/s.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/30426840/" target="_blank" rel="noopener noreferrer">J Sports Sci &#8226; PMID: 30426840 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="hill">
+          <div>
+            <span class="paper-tag hill">Ley de Hill &#8226; Peso Muerto</span>
+            <div class="paper-meta">Benavides-Ubric et al. (2020)</div>
+            <h3>Analysis of the Load-Velocity Relationship in Deadlift Exercise</h3>
+          </div>
+          <p>Caracteriza el perfil carga&#8211;velocidad espec&#237;fico del Peso Muerto desde el suelo y confirma un umbral VMP al 1RM cercano a 0.15 m/s.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/32874097/" target="_blank" rel="noopener noreferrer">J Sports Sci Med &#8226; PMID: 32874097 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="hill">
+          <div>
+            <span class="paper-tag hill">Ley de Hill &#8226; Hip Thrust</span>
+            <div class="paper-meta">Nieto-Acevedo et al. (2023)</div>
+            <h3>Should We Use the Men Load-Velocity Profile for Women in Deadlift and Hip Thrust?</h3>
+          </div>
+          <p>Eval&#250;a el perfil carga&#8211;velocidad en Hip Thrust y Peso Muerto, respaldando un umbral VMP al 1RM de ~0.24 m/s para Hip Thrust.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/36981796/" target="_blank" rel="noopener noreferrer">Int J Environ Res Public Health &#8226; PMID: 36981796 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="dlp">
+          <div>
+            <span class="paper-tag dlp">DLP &#8226; Arranque</span>
+            <div class="paper-meta">Gourgoulis et al. (2009)</div>
+            <h3>Unsuccessful vs. successful performance in snatch lifts: a kinematic approach</h3>
+          </div>
+          <p>Analiza la cinem&#225;tica del Arranque (Snatch) y demuestra que los levantamientos exitosos requieren alcanzar picos verticales m&#237;nimos &#8805; 1.65&#8211;1.85 m/s.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/19197201/" target="_blank" rel="noopener noreferrer">J Strength Cond Res &#8226; PMID: 19197201 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="dlp">
+          <div>
+            <span class="paper-tag dlp">DLP &#8226; Arranque</span>
+            <div class="paper-meta">Harbili (2012)</div>
+            <h3>Three-dimensional kinematic analysis of the snatch technique for lifting different barbell weights</h3>
+          </div>
+          <p>Muestra c&#243;mo variaciones m&#237;nimas de Velocidad Pico (~0.10 m/s) en el segundo tir&#243;n modifican la altura m&#225;xima de la barra y la ventana t&#233;cnica de entrada.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/22614145/" target="_blank" rel="noopener noreferrer">J Strength Cond Res &#8226; PMID: 22614145 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="dlp">
+          <div>
+            <span class="paper-tag dlp">DLP &#8226; Arranque</span>
+            <div class="paper-meta">Nagao et al. (2019)</div>
+            <h3>A Biomechanical Comparison of Successful and Unsuccessful Snatch Attempts among Elite Male Weightlifters</h3>
+          </div>
+          <p>Cuantifica el control del desv&#237;o horizontal de la barra (Dx) y la Velocidad Pico vertical en intentos m&#225;ximos y subm&#225;ximos de Arranque en campeonatos mundiales.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/31234453/" target="_blank" rel="noopener noreferrer">Sports (Basel) &#8226; PMID: 31234453 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="dlp">
+          <div>
+            <span class="paper-tag dlp">DLP &#8226; Tirones y Derivados</span>
+            <div class="paper-meta">Suchomel, Comfort &amp; Stone (2015)</div>
+            <h3>Weightlifting pulling derivatives: rationale for implementation and application</h3>
+          </div>
+          <p>Establece la base cient&#237;fica de los Derivados del Levantamiento Ol&#237;mpico (DLP) usando Velocidad Pico (PV) en cargadas, tirones altos, colgantes y desde bloques.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/25689955/" target="_blank" rel="noopener noreferrer">Sports Med &#8226; PMID: 25689955 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="dlp">
+          <div>
+            <span class="paper-tag dlp">DLP &#8226; Cargada y Tir&#243;n Alto</span>
+            <div class="paper-meta">Suchomel et al. (2024)</div>
+            <h3>Can the Velocity of a 1RM Hang Power Clean Be Used to Estimate a 1RM Hang High Pull?</h3>
+          </div>
+          <p>Reporta que el 1RM de Hang Power Clean alcanza una Velocidad Pico promedio de 1.74 &#177; 0.30 m/s y valida su perfil de velocidad frente al tir&#243;n alto.</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/38900178/" target="_blank" rel="noopener noreferrer">J Strength Cond Res &#8226; PMID: 38900178 &#8599;</a>
+        </article>
+
+        <article class="paper-card" data-category="dlp">
+          <div>
+            <span class="paper-tag dlp">DLP &#8226; Envi&#243;n y Empujes</span>
+            <div class="paper-meta">Soriano et al. (2024)</div>
+            <h3>Kinetics and Kinematics of the Push Press, Push Jerk, and Split Jerk</h3>
+          </div>
+          <p>Compara la cin&#233;tica y Velocidad Pico en Push Press, Push Jerk y Split Jerk al 60&#8211;90% 1RM, diferenciando sus umbrales de empuje (1.25&#8211;1.55 m/s).</p>
+          <a class="paper-link" href="https://pubmed.ncbi.nlm.nih.gov/39072653/" target="_blank" rel="noopener noreferrer">J Strength Cond Res &#8226; PMID: 39072653 &#8599;</a>
         </article>
       </div>
     </section>
@@ -504,5 +726,27 @@
     <span>&#169; 2026 Morodor Studio &#8212; VBTLab</span>
     <span><a href="#ciencia">Respaldo Cient&#237;fico</a> &#8226; <a href="privacy.html">Pol&#237;tica de Privacidad</a></span>
   </footer>
+
+  <script>
+    (function () {
+      var btns = document.querySelectorAll('.science-filters .filter-btn');
+      var cards = document.querySelectorAll('.science-grid .paper-card');
+      btns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var filter = btn.getAttribute('data-filter');
+          btns.forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          cards.forEach(function (card) {
+            var cat = card.getAttribute('data-category');
+            if (filter === 'all' || cat === filter) {
+              card.classList.remove('hidden');
+            } else {
+              card.classList.add('hidden');
+            }
+          });
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
