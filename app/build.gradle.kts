@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.speedtracker"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.speedtracker"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 93
         versionName = "2.2.34"
 

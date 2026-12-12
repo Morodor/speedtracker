@@ -311,7 +311,7 @@ object VBTAnalyzer {
         previousTime = timestampMs
         positionWindow.clear()
         if (timestampMs != null) {
-            positionWindow.addLast(BarSample(center.y, timestampMs))
+            positionWindow.add(BarSample(center.y, timestampMs))
         }
         lastSmoothedVelocity = 0.0
         consecutiveUpwardFrames = 0
@@ -637,11 +637,11 @@ object VBTAnalyzer {
                 lastSmoothedVelocity = 0.0
             }
             if (positionWindow.isEmpty()) {
-                positionWindow.addLast(BarSample(previousY!!, previousTime!!))
+                positionWindow.add(BarSample(previousY!!, previousTime!!))
             }
-            positionWindow.addLast(BarSample(barY, timestampMs))
-            while (positionWindow.size > 3 && (timestampMs - positionWindow.first.timeMs) > OLS_WINDOW_MS) {
-                positionWindow.removeFirst()
+            positionWindow.add(BarSample(barY, timestampMs))
+            while (positionWindow.size > 3 && (timestampMs - positionWindow.first().timeMs) > OLS_WINDOW_MS) {
+                positionWindow.removeAt(0)
             }
 
             // Si la barra SUBE, pxMoved > 0. Si BAJA, pxMoved < 0.
@@ -649,9 +649,9 @@ object VBTAnalyzer {
             val instantVelocity = ((pxMoved * pxToMetersRatio) / deltaSeconds).coerceIn(-3.5, 4.0)
 
             // Regresión lineal (OLS) de altura vs tiempo sobre ~140 ms cuando hay >=3 muestras y >=55 ms de ventana
-            val spanMs = positionWindow.last.timeMs - positionWindow.first.timeMs
+            val spanMs = positionWindow.last().timeMs - positionWindow.first().timeMs
             val olsVelocity = if (positionWindow.size >= 3 && spanMs >= 55L) {
-                val t0 = positionWindow.first.timeMs
+                val t0 = positionWindow.first().timeMs
                 val n = positionWindow.size.toDouble()
                 var sumT = 0.0
                 var sumY = 0.0

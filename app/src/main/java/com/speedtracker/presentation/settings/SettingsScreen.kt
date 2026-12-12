@@ -365,40 +365,46 @@ fun SettingsScreen() {
                                     fontSize = 13.sp
                                 )
                                 Text(
-                                    "VBTLab v${AppUpdateManager.getAppVersionName(context)}",
+                                    if (BuildConfig.FLAVOR == "playstore") {
+                                        "VBTLab v${AppUpdateManager.getAppVersionName(context)} • Google Play"
+                                    } else {
+                                        "VBTLab v${AppUpdateManager.getAppVersionName(context)}"
+                                    },
                                     color = Color(0xFF00FFCC),
                                     fontSize = 11.5.sp
                                 )
                             }
-                            Button(
-                                onClick = {
-                                    coroutineScope.launch {
-                                        isCheckingUpdate = true
-                                        when (val res = AppUpdateManager.checkForUpdate(context)) {
-                                            is UpdateCheckResult.UpdateAvailable -> availableRelease = res.release
-                                            is UpdateCheckResult.UpToDate -> Toast.makeText(
-                                                context,
-                                                "¡Ya tienes la última versión (v${AppUpdateManager.getAppVersionName(context)})!",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                            is UpdateCheckResult.Error -> Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                            if (BuildConfig.FLAVOR != "playstore") {
+                                Button(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            isCheckingUpdate = true
+                                            when (val res = AppUpdateManager.checkForUpdate(context)) {
+                                                is UpdateCheckResult.UpdateAvailable -> availableRelease = res.release
+                                                is UpdateCheckResult.UpToDate -> Toast.makeText(
+                                                    context,
+                                                    "¡Ya tienes la última versión (v${AppUpdateManager.getAppVersionName(context)})!",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                                is UpdateCheckResult.Error -> Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                            }
+                                            isCheckingUpdate = false
                                         }
-                                        isCheckingUpdate = false
+                                    },
+                                    enabled = !isCheckingUpdate,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF00FFCC),
+                                        contentColor = Color.Black
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    if (isCheckingUpdate) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.Black, strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Buscar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                     }
-                                },
-                                enabled = !isCheckingUpdate,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF00FFCC),
-                                    contentColor = Color.Black
-                                ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                if (isCheckingUpdate) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.Black, strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text("Buscar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

@@ -113,6 +113,7 @@ fun DashboardScreen(
     }
 
     LaunchedEffect(updateCheckTrigger) {
+        if (com.speedtracker.BuildConfig.FLAVOR == "playstore") return@LaunchedEffect
         when (val result = AppUpdateManager.checkForUpdate(context)) {
             is UpdateCheckResult.UpdateAvailable -> {
                 availableUpdate = result.release
