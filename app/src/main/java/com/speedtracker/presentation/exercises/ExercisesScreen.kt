@@ -3,6 +3,9 @@ package com.speedtracker.presentation.exercises
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MenuBook
@@ -49,6 +54,8 @@ fun ExercisesScreen() {
     var editingExercise by remember { mutableStateOf<VBTExerciseModel?>(null) }
     var showConfirmResetAll by remember { mutableStateOf(false) }
     var showStudiesDialog by remember { mutableStateOf(false) }
+    var expandedDlp by remember { mutableStateOf(false) }
+    var expandedHill by remember { mutableStateOf(false) }
 
     val exercises = remember(selectedFamilyFilter, refreshVersion) {
         VBTExerciseModel.values().filter {
@@ -116,51 +123,99 @@ fun ExercisesScreen() {
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Explicación de los dos sistemas: DLP y Ley de Hill
+            // Explicación desplegable de los dos sistemas: DLP y Ley de Hill
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(VBTExerciseFamily.DLP_OLYMPIC, VBTExerciseFamily.HILL_TRADITIONAL).forEach { fam ->
                         val (title, desc) = ExerciseRepository.getFamilyExplanation(fam)
                         val isDlp = fam == VBTExerciseFamily.DLP_OLYMPIC
+                        val isExpanded = if (isDlp) expandedDlp else expandedHill
                         val accent = if (isDlp) Color(0xFF00FFCC) else Color(0xFF38BDF8)
+                        val shortSummary = if (isDlp) {
+                            "Movimientos olímpicos/balísticos • Vel. Pico (PV: 1.25–1.85 m/s)"
+                        } else {
+                            "Fuerza tradicional (Hill, 1938) • Vel. Media Propulsiva (VMP: 0.15–0.35 m/s)"
+                        }
                         Surface(
+                            onClick = {
+                                if (isDlp) expandedDlp = !expandedDlp else expandedHill = !expandedHill
+                            },
                             color = Color(0xFF161D26),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                            border = BorderStroke(1.dp, accent.copy(alpha = if (isExpanded) 0.55f else 0.30f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(12.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Info,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = title,
+                                                color = accent,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.5.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (!isExpanded) {
+                                                Text(
+                                                    text = shortSummary,
+                                                    color = Color(0xFF94A3B8),
+                                                    fontSize = 10.5.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
                                     Icon(
-                                        imageVector = Icons.Default.Info,
-                                        contentDescription = null,
+                                        imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = if (isExpanded) "Contraer" else "Desplegar",
                                         tint = accent,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = title,
-                                        color = accent,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.5.sp
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                Text(
-                                    text = desc,
-                                    color = Color(0xFFCBD5E1),
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp
-                                )
+                                AnimatedVisibility(
+                                    visible = isExpanded,
+                                    enter = expandVertically(),
+                                    exit = shrinkVertically()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(top = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Divider(color = accent.copy(alpha = 0.2f), thickness = 0.6.dp)
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = desc,
+                                            color = Color(0xFFCBD5E1),
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.5.sp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // Acceso directo a los 12 estudios científicos revisados por pares
+                    // Acceso directo único a los estudios científicos revisados por pares
                     Surface(
                         onClick = { showStudiesDialog = true },
                         color = Color(0xFF13202B),
@@ -194,7 +249,7 @@ fun ExercisesScreen() {
                                         fontSize = 12.sp
                                     )
                                     Text(
-                                        text = "González-Badillo, Sánchez-Medina, Suchomel, Gourgoulis, Nagao y Soriano",
+                                        text = "Hill (1938), González-Badillo, Sánchez-Medina, Suchomel, Gourgoulis...",
                                         color = Color(0xFF94A3B8),
                                         fontSize = 10.sp,
                                         maxLines = 1,
@@ -249,57 +304,6 @@ fun ExercisesScreen() {
                                     textAlign = TextAlign.Center
                                 )
                             }
-                        }
-                    }
-
-                    // Acceso directo a los 12 estudios científicos revisados por pares
-                    Surface(
-                        onClick = { showStudiesDialog = true },
-                        color = Color(0xFF13202B),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.55f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.MenuBook,
-                                    contentDescription = null,
-                                    tint = Color(0xFF00FFCC),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = "📚 Consultar Estudios Científicos (${ScientificReferences.papers.size})",
-                                        color = Color(0xFF00FFCC),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
-                                    )
-                                    Text(
-                                        text = "González-Badillo, Sánchez-Medina, Suchomel, Gourgoulis, Nagao y Soriano",
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "Ver ▸",
-                                color = Color(0xFF00FFCC),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp
-                            )
                         }
                     }
                 }

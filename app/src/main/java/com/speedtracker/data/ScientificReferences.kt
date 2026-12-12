@@ -13,6 +13,15 @@ data class ScientificPaper(
 object ScientificReferences {
     val papers: List<ScientificPaper> = listOf(
         ScientificPaper(
+            id = "hill_1938",
+            title = "The heat of shortening and the dynamic constants of muscle",
+            authorsYear = "Hill, A. V. (1938)",
+            journal = "Proc R Soc Lond B Biol Sci • 126(843):136–195 • DOI: 10.1098/rspb.1938.0050",
+            category = "Ley de Hill • Fundamento Fuerza-Velocidad",
+            summary = "Estudio clásico (Premio Nobel A. V. Hill) que formula la ecuación hiperbólica fuerza–velocidad del músculo esquelético: a mayor carga externa, menor velocidad máxima de acortamiento. Es la base fisiológica directa de los ejercicios de fuerza tradicional en VBT.",
+            url = "https://doi.org/10.1098/rspb.1938.0050"
+        ),
+        ScientificPaper(
             id = "gonzalez_badillo_2010",
             title = "Movement velocity as a measure of loading intensity in resistance training",
             authorsYear = "González-Badillo & Sánchez-Medina (2010)",

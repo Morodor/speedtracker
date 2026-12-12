@@ -121,10 +121,16 @@ object ExerciseRepository {
         return when (family) {
             VBTExerciseFamily.DLP_OLYMPIC ->
                 "DLP (Derivados del Levantamiento Olímpico)" to
-                    "Evalúa movimientos balísticos y olímpicos usando Velocidad Pico (PV en m/s). Sus umbrales técnicos de 1RM se sitúan entre 1.25 y 1.85 m/s de Velocidad Pico (Gourgoulis, Harbili, Nagao, Suchomel y Soriano)."
+                    "Agrupa movimientos balísticos y olímpicos (Arranque, Cargada, Envión y tirones) donde la barra debe superar una altura crítica en una ventana de milisegundos.\n" +
+                    "• Métrica clave: Velocidad Pico (PV en m/s) durante la triple extensión.\n" +
+                    "• Umbral técnico (1RM): 1.25 – 1.85 m/s según el levantamiento (ej. Snatch ≈ 1.65 m/s, Clean ≈ 1.45 m/s, Power variants ≥ 1.70 m/s).\n" +
+                    "• Fundamento: Gourgoulis (2009), Harbili (2012), Nagao (2019), Suchomel (2015, 2024) y Soriano (2024)."
             VBTExerciseFamily.HILL_TRADITIONAL ->
                 "Ley de Hill (Fuerza Tradicional)" to
-                    "Basada en la relación fuerza-velocidad de Hill y los estudios de González-Badillo y Sánchez-Medina. Utiliza Velocidad Media Propulsiva (VMP: 0.15–0.35 m/s al 1RM) en Sentadilla, Press Banca, Peso Muerto, Hip Thrust y Press Militar."
+                    "Basada en la ley hiperbólica fuerza–velocidad de A. V. Hill (1938): a mayor carga relativa (%1RM), menor es la velocidad de acortamiento muscular y mayor el tiempo bajo tensión.\n" +
+                    "• Métrica clave: Velocidad Media Propulsiva (VMP en m/s), descartando la fase de frenado final.\n" +
+                    "• Umbral de 1RM: 0.15 – 0.35 m/s (Sentadilla ≈ 0.30, Front Squat ≈ 0.32, Press Banca ≈ 0.17, Peso Muerto ≈ 0.15, Hip Thrust ≈ 0.24, Press Militar ≈ 0.20).\n" +
+                    "• Fundamento: Hill (1938), González-Badillo & Sánchez-Medina (2010), Martínez-Cava (2019), Benavides-Ubric (2020) y Nieto-Acevedo (2023)."
         }
     }
 }

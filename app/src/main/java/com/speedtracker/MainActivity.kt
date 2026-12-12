@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,10 +20,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.speedtracker.data.AppSubscriptionManager
 import com.speedtracker.data.UserRepository
 import com.speedtracker.presentation.athletes.AthletesScreen
@@ -51,29 +56,49 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NavTabIcon(
+private fun RowScope.FastNavTabItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    description: String,
-    selected: Boolean
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
 ) {
-    Box(
-        modifier = Modifier.size(width = 40.dp, height = 30.dp),
-        contentAlignment = Alignment.Center
+    val tint = if (selected) VBTLabColors.AccentMint else VBTLabColors.TextMuted
+    val interactionSource = remember { MutableInteractionSource() }
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        // Marca de selección discreta (barra fina superior): el ícono nunca queda tapado
         Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .size(width = 18.dp, height = 3.dp)
+                .size(width = 22.dp, height = 3.dp)
                 .background(
                     if (selected) VBTLabColors.AccentMint else Color.Transparent,
                     RoundedCornerShape(2.dp)
                 )
         )
+        Spacer(modifier = Modifier.height(5.dp))
         Icon(
             imageVector = icon,
-            contentDescription = description,
-            modifier = Modifier.padding(top = 4.dp).size(24.dp)
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(23.dp)
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = label,
+            color = tint,
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
         )
     }
 }
@@ -171,59 +196,81 @@ fun SpeedTrackerApp() {
                     }
                 }
             } else {
-                // Navegación Principal con Bottom Navigation Bar estilizada VBTLab Studio
+                // Pestañas persistentes con pre-calentamiento escalonado y cambio en GPU (0 relayout = cambio instantáneo)
+                val visitedTabs = remember { mutableStateListOf("dashboard") }
+                var tabRefreshTick by remember { mutableStateOf(0) }
+                var hadOverlay by remember { mutableStateOf(false) }
+
+                LaunchedEffect(activeOverlay) {
+                    if (activeOverlay != null) {
+                        hadOverlay = true
+                    } else if (hadOverlay) {
+                        hadOverlay = false
+                        tabRefreshTick++
+                    }
+                }
+
+                // Pre-calentar silenciosamente las pestañas restantes tras el primer frame para que incluso la 1ª visita sea instantánea
+                LaunchedEffect(Unit) {
+                    val preloadOrder = listOf("exercises", "athletes", "history", "settings")
+                    for (tab in preloadOrder) {
+                        kotlinx.coroutines.delay(140)
+                        if (tab !in visitedTabs) visitedTabs.add(tab)
+                    }
+                }
+
+                fun selectTab(tab: String) {
+                    if (tab !in visitedTabs) visitedTabs.add(tab)
+                    currentTab = tab
+                }
+
+                // Navegación Principal con Bottom Bar ultrarrápida VBTLab Studio (sin pill que tape el ícono ni delay)
                 Scaffold(
                     containerColor = VBTLabColors.BgCanvas,
                     bottomBar = {
-                        Column {
-                            Divider(color = VBTLabColors.BorderSubtle, thickness = 0.8.dp)
-                            NavigationBar(
-                                containerColor = VBTLabColors.BgNavBar,
-                                contentColor = VBTLabColors.TextPrimary,
-                                tonalElevation = 0.dp
-                            ) {
-                                val navItemColors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = VBTLabColors.AccentMint,
-                                    selectedTextColor = VBTLabColors.AccentMint,
-                                    indicatorColor = Color.Transparent,
-                                    unselectedIconColor = VBTLabColors.TextMuted,
-                                    unselectedTextColor = VBTLabColors.TextMuted
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "dashboard",
-                                    onClick = { currentTab = "dashboard" },
-                                    icon = { NavTabIcon(Icons.Default.Home, "Panel", currentTab == "dashboard") },
-                                    label = { Text("Panel", fontSize = 10.sp, fontWeight = if (currentTab == "dashboard") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                                    colors = navItemColors
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "exercises",
-                                    onClick = { currentTab = "exercises" },
-                                    icon = { NavTabIcon(Icons.Default.FitnessCenter, "Ejercicios", currentTab == "exercises") },
-                                    label = { Text("Ejercicios", fontSize = 10.sp, fontWeight = if (currentTab == "exercises") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                                    colors = navItemColors
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "athletes",
-                                    onClick = { currentTab = "athletes" },
-                                    icon = { NavTabIcon(Icons.Default.People, "Atletas", currentTab == "athletes") },
-                                    label = { Text("Atletas", fontSize = 10.sp, fontWeight = if (currentTab == "athletes") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                                    colors = navItemColors
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "history",
-                                    onClick = { currentTab = "history" },
-                                    icon = { NavTabIcon(Icons.Default.History, "Historial", currentTab == "history") },
-                                    label = { Text("Historial", fontSize = 10.sp, fontWeight = if (currentTab == "history") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                                    colors = navItemColors
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "settings",
-                                    onClick = { currentTab = "settings" },
-                                    icon = { NavTabIcon(Icons.Default.Settings, "Ajustes", currentTab == "settings") },
-                                    label = { Text("Ajustes", fontSize = 10.sp, fontWeight = if (currentTab == "settings") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
-                                    colors = navItemColors
-                                )
+                        Surface(
+                            color = VBTLabColors.BgNavBar,
+                            tonalElevation = 0.dp
+                        ) {
+                            Column(modifier = Modifier.navigationBarsPadding()) {
+                                Divider(color = VBTLabColors.BorderSubtle, thickness = 0.8.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(64.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FastNavTabItem(
+                                        icon = Icons.Default.Home,
+                                        label = "Panel",
+                                        selected = currentTab == "dashboard",
+                                        onClick = { selectTab("dashboard") }
+                                    )
+                                    FastNavTabItem(
+                                        icon = Icons.Default.FitnessCenter,
+                                        label = "Ejercicios",
+                                        selected = currentTab == "exercises",
+                                        onClick = { selectTab("exercises") }
+                                    )
+                                    FastNavTabItem(
+                                        icon = Icons.Default.People,
+                                        label = "Atletas",
+                                        selected = currentTab == "athletes",
+                                        onClick = { selectTab("athletes") }
+                                    )
+                                    FastNavTabItem(
+                                        icon = Icons.Default.History,
+                                        label = "Historial",
+                                        selected = currentTab == "history",
+                                        onClick = { selectTab("history") }
+                                    )
+                                    FastNavTabItem(
+                                        icon = Icons.Default.Settings,
+                                        label = "Ajustes",
+                                        selected = currentTab == "settings",
+                                        onClick = { selectTab("settings") }
+                                    )
+                                }
                             }
                         }
                     }
@@ -234,22 +281,30 @@ fun SpeedTrackerApp() {
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-                        // Pestañas persistentes: cada una se compone solo la primera vez y luego se conserva en memoria,
-                        // por lo que el cambio entre pestañas es instantáneo (sin recomponer ni decodificar imágenes).
-                        val visitedTabs = remember { mutableStateListOf("dashboard") }
-                        var tabRefreshTick by remember { mutableStateOf(0) }
-                        LaunchedEffect(currentTab) {
-                            if (currentTab !in visitedTabs) visitedTabs.add(currentTab)
-                            tabRefreshTick++
-                        }
-                        val tabsToCompose = if (currentTab in visitedTabs) visitedTabs.toList() else visitedTabs.toList() + currentTab
-
                         Box(modifier = Modifier.fillMaxSize()) {
-                            tabsToCompose.forEach { tabId ->
+                            visitedTabs.forEach { tabId ->
                                 val isActiveTab = tabId == currentTab
                                 key(tabId) {
                                     Box(
-                                        modifier = if (isActiveTab) Modifier.fillMaxSize() else Modifier.size(0.dp)
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .zIndex(if (isActiveTab) 1f else 0f)
+                                            .graphicsLayer { alpha = if (isActiveTab) 1f else 0f }
+                                            .background(VBTLabColors.BgCanvas)
+                                            .then(
+                                                if (isActiveTab) {
+                                                    Modifier.pointerInput(Unit) {
+                                                        awaitPointerEventScope {
+                                                            while (true) {
+                                                                val event = awaitPointerEvent()
+                                                                event.changes.forEach { it.consume() }
+                                                            }
+                                                        }
+                                                    }
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
                                     ) {
                                         when (tabId) {
                                             "dashboard" -> DashboardScreen(

@@ -92,12 +92,12 @@ enum class VBTExerciseModel(
     BLOCK_CLEAN_PULL("Tirón de Cargada desde Bloques (Block Clean Pull)", VBTExerciseFamily.DLP_OLYMPIC, true, 1.35, "%1RM = 147.3 - 35.0 * PV", "Suchomel, Comfort & Stone (2015)"),
 
     // ── LEY DE HILL (Fuerza Tradicional) -> Métrica: Velocidad Media Propulsiva (VMP) ──
-    SQUAT("Sentadilla", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.30, "%1RM = -62.50 * VMP + 118.8", "Martínez-Cava / Sánchez-Medina (2019)"),
-    FRONT_SQUAT("Sentadilla Anterior (Front Squat)", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.32, "%1RM = -61.50 * VMP + 119.7", "Martínez-Cava / Sánchez-Medina (2019)"),
-    BENCH_PRESS("Press Banca", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.17, "%1RM = -84.07 * VMP + 114.3", "González-Badillo & Sánchez-Medina (2010)"),
-    DEADLIFT("Peso Muerto", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.15, "%1RM = -56.34 * VMP + 108.5", "Benavides-Ubric et al. (2020)"),
-    HIP_THRUST("Hip Thrust", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.24, "%1RM = -62.50 * VMP + 115.0", "Nieto-Acevedo et al. (2023)"),
-    OVERHEAD_PRESS("Press Militar (Overhead Press)", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.20, "%1RM = -74.00 * VMP + 114.8", "González-Badillo & Sánchez-Medina (2010)");
+    SQUAT("Sentadilla", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.30, "%1RM = -62.50 * VMP + 118.8", "Hill (1938); Martínez-Cava / Sánchez-Medina (2019)"),
+    FRONT_SQUAT("Sentadilla Anterior (Front Squat)", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.32, "%1RM = -61.50 * VMP + 119.7", "Hill (1938); Martínez-Cava / Sánchez-Medina (2019)"),
+    BENCH_PRESS("Press Banca", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.17, "%1RM = -84.07 * VMP + 114.3", "Hill (1938); González-Badillo & Sánchez-Medina (2010)"),
+    DEADLIFT("Peso Muerto", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.15, "%1RM = -56.34 * VMP + 108.5", "Hill (1938); Benavides-Ubric et al. (2020)"),
+    HIP_THRUST("Hip Thrust", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.24, "%1RM = -62.50 * VMP + 115.0", "Hill (1938); Nieto-Acevedo et al. (2023)"),
+    OVERHEAD_PRESS("Press Militar (Overhead Press)", VBTExerciseFamily.HILL_TRADITIONAL, false, 0.20, "%1RM = -74.00 * VMP + 114.8", "Hill (1938); González-Badillo & Sánchez-Medina (2010)");
 
     val shortName: String
         get() = displayName.substringBefore(" (").trim()
