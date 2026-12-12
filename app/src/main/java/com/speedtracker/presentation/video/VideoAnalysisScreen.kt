@@ -3594,49 +3594,6 @@ fun VideoAnalysisScreen(
                                     )
                                 }
 
-                                if (isResultVideoFullscreen) {
-                                    androidx.compose.ui.window.Dialog(
-                                        onDismissRequest = {
-                                            resultSeekPosMs = previewPlaybackPosMs
-                                            isResultVideoFullscreen = false
-                                        },
-                                        properties = androidx.compose.ui.window.DialogProperties(
-                                            usePlatformDefaultWidth = false,
-                                            dismissOnBackPress = true,
-                                            dismissOnClickOutside = false
-                                        )
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(Color.Black)
-                                                .padding(8.dp)
-                                        ) {
-                                            AnalysisResultVideoPreview(
-                                                videoUriString = videoUriString,
-                                                videoNativeWidth = videoNativeWidth,
-                                                videoNativeHeight = videoNativeHeight,
-                                                trimStartMs = trimStartMs,
-                                                trimEndMs = trimEndMs,
-                                                trackingPoints = trackingPointsResult,
-                                                originBaselineY = VBTAnalyzer.originBaselineY,
-                                                lowestInflectionY = VBTAnalyzer.lowestInflectionY,
-                                                mode = currentMode ?: "VBT",
-                                                barbellLoadKg = currentLoadKg,
-                                                calibratedPlateRadius = calibratedPlateRadiusVideo,
-                                                externalSeekPosMs = fullscreenInitialSeekMs,
-                                                onCurrentPositionChange = { previewPlaybackPosMs = it },
-                                                isFullscreen = true,
-                                                onToggleFullscreen = {
-                                                    resultSeekPosMs = previewPlaybackPosMs
-                                                    isResultVideoFullscreen = false
-                                                },
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        }
-                                    }
-                                }
-
                                 // 2. Telemetría Cinemática JUSTO DEBAJO DEL VIDEO (Visible al instante al presionar Play y con Scrubbing táctil)
                                 if (trackingPointsResult.size >= 2) {
                                     val chartPeakV = if (currentMode == "JUMP") {
@@ -5098,6 +5055,42 @@ fun VideoAnalysisScreen(
                             }
                         }
                     }
+
+                    // Overlay de Pantalla Completa en la misma ventana Activity (evita el freeze de SurfaceView en Dialog en el 1er intento)
+                    if (isResultVideoFullscreen) {
+                        androidx.activity.compose.BackHandler {
+                            resultSeekPosMs = previewPlaybackPosMs
+                            isResultVideoFullscreen = false
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black)
+                                .padding(6.dp)
+                        ) {
+                            AnalysisResultVideoPreview(
+                                videoUriString = videoUriString,
+                                videoNativeWidth = videoNativeWidth,
+                                videoNativeHeight = videoNativeHeight,
+                                trimStartMs = trimStartMs,
+                                trimEndMs = trimEndMs,
+                                trackingPoints = trackingPointsResult,
+                                originBaselineY = VBTAnalyzer.originBaselineY,
+                                lowestInflectionY = VBTAnalyzer.lowestInflectionY,
+                                mode = currentMode ?: "VBT",
+                                barbellLoadKg = currentLoadKg,
+                                calibratedPlateRadius = calibratedPlateRadiusVideo,
+                                externalSeekPosMs = fullscreenInitialSeekMs,
+                                onCurrentPositionChange = { previewPlaybackPosMs = it },
+                                isFullscreen = true,
+                                onToggleFullscreen = {
+                                    resultSeekPosMs = previewPlaybackPosMs
+                                    isResultVideoFullscreen = false
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
                 }
                 }
             }
@@ -6491,6 +6484,15 @@ fun AnalysisResultVideoPreview(
                 previewStillBitmap = null
                 seekVideoAccurate(previewPlayerRef, vv, startFrom)
                 vv.start()
+                if (playbackSpeed != 1.0f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    try {
+                        previewPlayerRef?.let { mp ->
+                            val params = mp.playbackParams
+                            params.speed = playbackSpeed
+                            mp.playbackParams = params
+                        }
+                    } catch (_: Exception) {}
+                }
                 isPlaying = true
             }
         }
@@ -6619,20 +6621,15 @@ fun AnalysisResultVideoPreview(
                                     previewPlayerRef = mp
                                     mp.isLooping = false
                                     if (isPreviewMuted) mp.setVolume(0f, 0f) else mp.setVolume(1f, 1f)
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                                        try {
-                                            val params = mp.playbackParams
-                                            params.speed = playbackSpeed
-                                            mp.playbackParams = params
-                                        } catch (e: Exception) {}
-                                    }
-                                    // Iniciar siempre en pausa en el primer frame; solo reproduce al presionar el botón Play
-                                    seekVideoAccurate(mp, this, trimStartMs)
+                                    // No llamar a mp.playbackParams en pausa: en Android arranca internamente el MediaPlayer
+                                    // y provoca congelamiento del SurfaceView al pausar de inmediato en el primer intento.
+                                    val initialPos = (externalSeekPosMs ?: trimStartMs).coerceIn(trimStartMs, effectiveEndMs)
+                                    seekVideoAccurate(mp, this, initialPos)
                                     pause()
                                     isPlaying = false
-                                    currentPosMs = trimStartMs
+                                    currentPosMs = initialPos
                                     lastSyncWallClockMs = android.os.SystemClock.elapsedRealtime()
-                                    lastSyncPositionMs = trimStartMs
+                                    lastSyncPositionMs = initialPos
                                 }
                                 setOnCompletionListener {
                                     if (isPlaying) {
