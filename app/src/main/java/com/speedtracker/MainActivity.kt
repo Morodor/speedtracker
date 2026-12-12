@@ -3,6 +3,7 @@ package com.speedtracker
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +47,34 @@ class MainActivity : ComponentActivity() {
         setContent {
             SpeedTrackerApp()
         }
+    }
+}
+
+@Composable
+private fun NavTabIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    selected: Boolean
+) {
+    Box(
+        modifier = Modifier.size(width = 40.dp, height = 30.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // Marca de selección discreta (barra fina superior): el ícono nunca queda tapado
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .size(width = 18.dp, height = 3.dp)
+                .background(
+                    if (selected) VBTLabColors.AccentMint else Color.Transparent,
+                    RoundedCornerShape(2.dp)
+                )
+        )
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.padding(top = 4.dp).size(24.dp)
+        )
     }
 }
 
@@ -156,42 +185,42 @@ fun SpeedTrackerApp() {
                                 val navItemColors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = VBTLabColors.AccentMint,
                                     selectedTextColor = VBTLabColors.AccentMint,
-                                    indicatorColor = Color(0xFF123A35),
+                                    indicatorColor = Color.Transparent,
                                     unselectedIconColor = VBTLabColors.TextMuted,
                                     unselectedTextColor = VBTLabColors.TextMuted
                                 )
                                 NavigationBarItem(
                                     selected = currentTab == "dashboard",
                                     onClick = { currentTab = "dashboard" },
-                                    icon = { Icon(Icons.Default.Home, contentDescription = "Panel") },
+                                    icon = { NavTabIcon(Icons.Default.Home, "Panel", currentTab == "dashboard") },
                                     label = { Text("Panel", fontSize = 10.sp, fontWeight = if (currentTab == "dashboard") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
                                     colors = navItemColors
                                 )
                                 NavigationBarItem(
                                     selected = currentTab == "exercises",
                                     onClick = { currentTab = "exercises" },
-                                    icon = { Icon(Icons.Default.FitnessCenter, contentDescription = "Ejercicios") },
+                                    icon = { NavTabIcon(Icons.Default.FitnessCenter, "Ejercicios", currentTab == "exercises") },
                                     label = { Text("Ejercicios", fontSize = 10.sp, fontWeight = if (currentTab == "exercises") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
                                     colors = navItemColors
                                 )
                                 NavigationBarItem(
                                     selected = currentTab == "athletes",
                                     onClick = { currentTab = "athletes" },
-                                    icon = { Icon(Icons.Default.People, contentDescription = "Atletas") },
+                                    icon = { NavTabIcon(Icons.Default.People, "Atletas", currentTab == "athletes") },
                                     label = { Text("Atletas", fontSize = 10.sp, fontWeight = if (currentTab == "athletes") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
                                     colors = navItemColors
                                 )
                                 NavigationBarItem(
                                     selected = currentTab == "history",
                                     onClick = { currentTab = "history" },
-                                    icon = { Icon(Icons.Default.History, contentDescription = "Historial") },
+                                    icon = { NavTabIcon(Icons.Default.History, "Historial", currentTab == "history") },
                                     label = { Text("Historial", fontSize = 10.sp, fontWeight = if (currentTab == "history") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
                                     colors = navItemColors
                                 )
                                 NavigationBarItem(
                                     selected = currentTab == "settings",
                                     onClick = { currentTab = "settings" },
-                                    icon = { Icon(Icons.Default.Settings, contentDescription = "Ajustes") },
+                                    icon = { NavTabIcon(Icons.Default.Settings, "Ajustes", currentTab == "settings") },
                                     label = { Text("Ajustes", fontSize = 10.sp, fontWeight = if (currentTab == "settings") FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
                                     colors = navItemColors
                                 )
