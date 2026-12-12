@@ -26,10 +26,11 @@ import com.speedtracker.core.update.AppReleaseInfo
 import com.speedtracker.core.update.AppUpdateManager
 import com.speedtracker.core.update.UpdateCheckResult
 import com.speedtracker.data.AppSubscriptionManager
-import com.speedtracker.data.ScientificReferences
 import com.speedtracker.presentation.components.AppUpdateDialog
 import com.speedtracker.presentation.components.FilmingGuideCard
 import com.speedtracker.presentation.components.ProUpgradeDialog
+import com.speedtracker.presentation.components.ScientificStudiesBannerButton
+import com.speedtracker.presentation.components.ScientificStudiesDialog
 import com.speedtracker.presentation.theme.VBTLabColors
 import kotlinx.coroutines.launch
 
@@ -56,8 +57,7 @@ fun SettingsScreen() {
     val remainingFreePdfs = remember(isPro) { AppSubscriptionManager.getRemainingFreePdfsToday(context) }
     val voicePrefs = remember { context.getSharedPreferences("speed_audio_coach_prefs", Context.MODE_PRIVATE) }
     var speakPeakVelocity by remember { mutableStateOf(voicePrefs.getBoolean("speak_peak_velocity", true)) }
-
-    val papers = remember { ScientificReferences.papers }
+    var showStudiesDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -406,104 +406,9 @@ fun SettingsScreen() {
                 }
             }
 
-            // 2. Respaldo Científico con enlaces directos a los estudios originales
+            // 2. Respaldo Científico (mismo acceso + modal que en la pestaña Ejercicios)
             item {
-                Surface(
-                    color = Color(0xFF161D26),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, Color(0xFF00FFCC).copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MenuBook,
-                                contentDescription = null,
-                                tint = Color(0xFF00FFCC),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                "Respaldo Científico (Publicaciones Originales)",
-                                color = Color(0xFF00FFCC),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
-                            )
-                        }
-                        Text(
-                            "Toca cualquier estudio para abrir la publicación original en PubMed / DOI:",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 11.sp
-                        )
-
-                        papers.forEach { paper ->
-                            Surface(
-                                onClick = {
-                                    try {
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(paper.url)).apply {
-                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                                        }
-                                        context.startActivity(intent)
-                                    } catch (_: Exception) {
-                                        Toast.makeText(context, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF1E2631),
-                                border = BorderStroke(1.dp, Color(0xFF2D394A)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(11.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        Text(
-                                            text = paper.authorsYear,
-                                            color = Color(0xFF00FFCC),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Default.OpenInNew,
-                                            contentDescription = "Abrir publicación",
-                                            tint = Color(0xFF00FFCC),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = paper.title,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 15.sp
-                                    )
-                                    Text(
-                                        text = paper.journal,
-                                        color = Color(0xFF38BDF8),
-                                        fontSize = 10.5.sp
-                                    )
-                                    Text(
-                                        text = paper.summary,
-                                        color = Color(0xFFCBD5E1),
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                ScientificStudiesBannerButton(onClick = { showStudiesDialog = true })
             }
 
             // 2.5 Guía Rápida de Filmación
@@ -563,6 +468,10 @@ fun SettingsScreen() {
             release = availableRelease!!,
             onDismiss = { availableRelease = null }
         )
+    }
+
+    if (showStudiesDialog) {
+        ScientificStudiesDialog(onDismiss = { showStudiesDialog = false })
     }
 
     if (showUpgradeDialog) {
