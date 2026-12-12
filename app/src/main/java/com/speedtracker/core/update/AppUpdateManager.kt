@@ -83,10 +83,12 @@ object AppUpdateManager {
             val url = URL(apiUrl)
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
+                useCaches = false
                 connectTimeout = 10000
                 readTimeout = 10000
                 setRequestProperty("User-Agent", "SpeedTracker-Android/$curVersion")
                 setRequestProperty("Accept", "application/vnd.github.v3+json")
+                setRequestProperty("Cache-Control", "no-cache")
             }
 
             val responseCode = connection.responseCode

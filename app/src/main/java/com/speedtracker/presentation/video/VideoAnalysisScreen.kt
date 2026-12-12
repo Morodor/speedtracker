@@ -2204,37 +2204,6 @@ fun VideoAnalysisScreen(
                                                 }
                                             }
                                         }
-
-                                        // Botón superior derecho: alternar entre Zoom al disco y Vista completa (1x)
-                                        Surface(
-                                            onClick = {
-                                                if (!isPlateAutoZoomed) {
-                                                    plateZoomAnchorCenter = circleCenter ?: Offset(boxW / 2f, boxH * 0.65f)
-                                                    plateZoomAnchorRadius = circleRadiusPx
-                                                    isPlateAutoZoomed = true
-                                                } else {
-                                                    isPlateAutoZoomed = false
-                                                }
-                                            },
-                                            color = Color(0xCC0D131D),
-                                            shape = CircleShape,
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x9900FFCC)),
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(8.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.size(36.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (isPlateAutoZoomed) Icons.Default.Fullscreen else Icons.Default.ZoomIn,
-                                                    contentDescription = if (isPlateAutoZoomed) "Ver encuadre completo" else "Hacer zoom al disco",
-                                                    tint = Color(0xFF00FFCC),
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
                                     }
 
                                     // Shader negro translúcido + Símbolo táctil intermitente para enseñar a mover y cambiar tamaño del tracker.
@@ -2396,12 +2365,12 @@ fun VideoAnalysisScreen(
                                         }
                                     }
 
-                                    // Botones Superiores Derechos ÚNICOS: Lupa Pies 2x (en Salto), Audio y Reset Zoom
+                                    // Botones Superiores Derechos ÚNICOS (sin superposición): Zoom/1x Todo, Audio y Centrar
                                     Row(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         if (currentMode == "JUMP") {
@@ -2441,6 +2410,44 @@ fun VideoAnalysisScreen(
                                                     )
                                                 }
                                             }
+                                        } else {
+                                            Surface(
+                                                onClick = {
+                                                    if (!isPlateAutoZoomed) {
+                                                        plateZoomAnchorCenter = circleCenter ?: Offset(boxW / 2f, boxH * 0.65f)
+                                                        plateZoomAnchorRadius = circleRadiusPx
+                                                        isPlateAutoZoomed = true
+                                                    } else {
+                                                        isPlateAutoZoomed = false
+                                                        scale = 1f
+                                                        offsetX = 0f
+                                                        offsetY = 0f
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = if (isPlateAutoZoomed) Color(0xFF00FFCC) else Color(0xCC0D131D),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00FFCC)),
+                                                modifier = Modifier.height(34.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (isPlateAutoZoomed) Icons.Default.Fullscreen else Icons.Default.ZoomIn,
+                                                        contentDescription = if (isPlateAutoZoomed) "Ver encuadre completo" else "Hacer zoom al disco",
+                                                        tint = if (isPlateAutoZoomed) Color.Black else Color(0xFF00FFCC),
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Text(
+                                                        text = if (isPlateAutoZoomed) "1x Todo" else "Zoom",
+                                                        color = if (isPlateAutoZoomed) Color.Black else Color.White,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
                                         }
                                         FilledTonalIconButton(
                                             onClick = {
@@ -2465,6 +2472,7 @@ fun VideoAnalysisScreen(
 
                                         IconButton(
                                             onClick = {
+                                                isPlateAutoZoomed = false
                                                 scale = 1f
                                                 offsetX = 0f
                                                 offsetY = 0f
@@ -4052,7 +4060,12 @@ fun VideoAnalysisScreen(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Column {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.PV }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "Vel. Pico (PV)",
                                                         info = MetricInfoCatalog.PV,
@@ -4069,7 +4082,13 @@ fun VideoAnalysisScreen(
                                                     Text("m/s", color = Color.Gray, fontSize = 10.sp)
                                                 }
 
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.MV }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "Vel. Media (MV)",
                                                         info = MetricInfoCatalog.MV,
@@ -4086,7 +4105,13 @@ fun VideoAnalysisScreen(
                                                     Text("m/s", color = Color.Gray, fontSize = 10.sp)
                                                 }
 
-                                                Column(horizontalAlignment = Alignment.End) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.End,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.VMP }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "Propulsiva (VMP)",
                                                         info = MetricInfoCatalog.VMP,
@@ -4111,7 +4136,12 @@ fun VideoAnalysisScreen(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Column {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.CONCENTRIC_TIME }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "Fase Concéntrica",
                                                         info = MetricInfoCatalog.CONCENTRIC_TIME,
@@ -4130,7 +4160,13 @@ fun VideoAnalysisScreen(
                                                     )
                                                 }
 
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.TIME_TO_PEAK }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "T. a Vel. Pico",
                                                         info = MetricInfoCatalog.TIME_TO_PEAK,
@@ -4149,7 +4185,13 @@ fun VideoAnalysisScreen(
                                                     )
                                                 }
 
-                                                Column(horizontalAlignment = Alignment.End) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.End,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.RFD }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "RFD (Explosividad)",
                                                         info = MetricInfoCatalog.RFD,
@@ -4178,7 +4220,12 @@ fun VideoAnalysisScreen(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Column {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.POWER }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "Potencia Pico",
                                                         info = MetricInfoCatalog.POWER,
@@ -4196,7 +4243,13 @@ fun VideoAnalysisScreen(
                                                         fontSize = 11.sp
                                                     )
                                                 }
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.FORCE }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "Fuerza Pico",
                                                         info = MetricInfoCatalog.FORCE,
@@ -4214,7 +4267,13 @@ fun VideoAnalysisScreen(
                                                         fontSize = 11.sp
                                                     )
                                                 }
-                                                Column(horizontalAlignment = Alignment.End) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.End,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { selectedMetricInfo = MetricInfoCatalog.ONE_RM }
+                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                                ) {
                                                     MetricLabelWithInfo(
                                                         label = "1RM Estimado",
                                                         info = MetricInfoCatalog.ONE_RM,
@@ -4250,7 +4309,11 @@ fun VideoAnalysisScreen(
 
                                             // Desvío Horizontal (Bar Drift)
                                             Row(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { selectedMetricInfo = MetricInfoCatalog.BAR_DRIFT }
+                                                    .padding(horizontal = 4.dp, vertical = 3.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {

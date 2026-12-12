@@ -46,6 +46,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -96,8 +99,20 @@ fun DashboardScreen(
     var showUpdateDialog by remember { mutableStateOf(false) }
     val currentVersionName = remember { AppUpdateManager.getAppVersionName(context) }
 
-    // Comprobar automáticamente al abrir el Home si hay una versión más nueva publicada en GitHub
-    LaunchedEffect(Unit) {
+    // Comprobar automáticamente al abrir el Home y cada vez que la app vuelve a primer plano (ON_RESUME)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var updateCheckTrigger by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                updateCheckTrigger++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(updateCheckTrigger) {
         when (val result = AppUpdateManager.checkForUpdate(context)) {
             is UpdateCheckResult.UpdateAvailable -> {
                 availableUpdate = result.release
