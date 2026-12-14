@@ -5,13 +5,13 @@ plugins {
 
 android {
     namespace = "com.speedtracker"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.speedtracker"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 93
+        targetSdk = 36
+        versionCode = 94
         versionName = "2.2.34"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -49,6 +49,9 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -111,8 +114,8 @@ dependencies {
     implementation("androidx.media3:media3-effect:${media3_version}")
     implementation("androidx.media3:media3-common:${media3_version}")
 
-    // Google Play Billing (Pago único In-App Purchase)
-    implementation("com.android.billingclient:billing-ktx:6.2.1")
+    // Google Play Billing (Pago único In-App Purchase v8.0.0 requerido por Play Console)
+    implementation("com.android.billingclient:billing:8.0.0")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")

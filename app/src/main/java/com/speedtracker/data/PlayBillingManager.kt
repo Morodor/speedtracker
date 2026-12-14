@@ -8,6 +8,7 @@ import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
@@ -50,7 +51,12 @@ object PlayBillingManager : PurchasesUpdatedListener {
 
         billingClient = BillingClient.newBuilder(ctx)
             .setListener(this)
-            .enablePendingPurchases()
+            .enablePendingPurchases(
+                PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .build()
+            )
+            .enableAutoServiceReconnection()
             .build()
 
         connect(ctx)
@@ -86,9 +92,11 @@ object PlayBillingManager : PurchasesUpdatedListener {
             .setProductList(productList)
             .build()
 
-        client.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+        client.queryProductDetailsAsync(params) { billingResult, productDetailsResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                val details = productDetailsList.firstOrNull { it.productId == PRODUCT_ID_PRO_LIFETIME }
+                val details = productDetailsResult.productDetailsList.firstOrNull {
+                    it.productId == PRODUCT_ID_PRO_LIFETIME
+                }
                 cachedProductDetails = details
                 details?.oneTimePurchaseOfferDetails?.formattedPrice?.let { price ->
                     _formattedPrice.value = price
@@ -160,8 +168,10 @@ object PlayBillingManager : PurchasesUpdatedListener {
             val params = QueryProductDetailsParams.newBuilder()
                 .setProductList(productList)
                 .build()
-            client.queryProductDetailsAsync(params) { billingResult, list ->
-                val loaded = list.firstOrNull { it.productId == PRODUCT_ID_PRO_LIFETIME }
+            client.queryProductDetailsAsync(params) { billingResult, productDetailsResult ->
+                val loaded = productDetailsResult.productDetailsList.firstOrNull {
+                    it.productId == PRODUCT_ID_PRO_LIFETIME
+                }
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && loaded != null) {
                     cachedProductDetails = loaded
                     val flowParams = BillingFlowParams.newBuilder()
